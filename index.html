@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crown Chess · Play chess online</title>
+<meta name="description" content="Play chess online against people or the computer, and solve chess puzzles. Free, no sign in.">
+<meta name="theme-color" content="#1b1a17">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Nunito+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-crown" viewBox="0 0 26 20"><path d="M2 6.5 7.5 11 13 2l5.5 9L24 6.5 21.8 17H4.2z" fill="currentColor" stroke-linejoin="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" fill="currentColor"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.6z" fill="currentColor"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 2a1.5 1.5 0 0 1 .75 2.8V6H17a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h4.25V4.8A1.5 1.5 0 0 1 12 2zM9 11a1.6 1.6 0 1 0 0 3.2A1.6 1.6 0 0 0 9 11zm6 0a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zM1.5 11h1v5h-1zm20 0h1v5h-1z" fill="currentColor"/></symbol>
+  <symbol id="i-puzzle" viewBox="0 0 24 24"><path d="M10 3a2 2 0 0 1 2 2v1h4a1 1 0 0 1 1 1v4h1a2 2 0 1 1 0 4h-1v4a1 1 0 0 1-1 1h-4v-1a2 2 0 1 0-4 0v1H4a1 1 0 0 1-1-1v-4h1a2 2 0 1 0 0-4H3V7a1 1 0 0 1 1-1h4V5a2 2 0 0 1 2-2z" fill="currentColor"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V17h3v4H8v-4h3v-2.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z" fill="currentColor"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="m13.6 2 .5 2.6a8 8 0 0 1 1.9 1.1l2.5-.9 1.6 2.8-2 1.7a8 8 0 0 1 0 2.2l2 1.7-1.6 2.8-2.5-.9a8 8 0 0 1-1.9 1.1l-.5 2.6h-3.2l-.5-2.6a8 8 0 0 1-1.9-1.1l-2.5.9-1.6-2.8 2-1.7a8 8 0 0 1 0-2.2l-2-1.7 1.6-2.8 2.5.9a8 8 0 0 1 1.9-1.1l.5-2.6zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" fill="currentColor"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M7 3 3 7l4 4V8h10V6H7zm10 10v3H7v2h10v3l4-4z" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M15.5 4 7.5 12l8 8 1.5-1.5L10.5 12 17 5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M8.5 4 7 5.5l6.5 6.5L7 18.5 8.5 20l8-8z" fill="currentColor"/></symbol>
+  <symbol id="i-first" viewBox="0 0 24 24"><path d="M5 4h2v16H5zm12.5 0L9.5 12l8 8 1.5-1.5-6.5-6.5L19 5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-last" viewBox="0 0 24 24"><path d="M17 4h2v16h-2zM6.5 4 5 5.5l6.5 6.5L5 18.5 6.5 20l8-8z" fill="currentColor"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 2h2v20H5zm3 1h11l-2.5 4.5L19 12H8z" fill="currentColor"/></symbol>
+  <symbol id="i-half" viewBox="0 0 24 24"><text x="12" y="17.5" text-anchor="middle" font-size="16" font-weight="800" font-family="Montserrat,sans-serif" fill="currentColor">½</text></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6v-4h5a4 4 0 0 1 0 8h-3v2h3a6 6 0 0 0 0-12H9z" fill="currentColor"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 1 4 12.7V17H8v-2.3A7 7 0 0 1 12 2zM9 18h6v2a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2z" fill="currentColor"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10.6 13.4a1 1 0 0 0 1.4 0l4-4a1 1 0 1 0-1.4-1.4l-4 4a1 1 0 0 0 0 1.4zM13 6l1.2-1.2a4.5 4.5 0 0 1 6.4 6.4L18 13.8l-1.4-1.4 2.6-2.6a2.5 2.5 0 0 0-3.6-3.6L14.4 7.4zM11 18l-1.2 1.2a4.5 4.5 0 0 1-6.4-6.4L6 10.2l1.4 1.4-2.6 2.6a2.5 2.5 0 0 0 3.6 3.6l1.2-1.2z" fill="currentColor"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm8 1.5a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM1 20c0-3.9 3.6-6 8-6s8 2.1 8 6v1H1zm17.5 1v-1c0-1.9-.7-3.5-2-4.7 3.7.3 6.5 2 6.5 4.7v1z" fill="currentColor"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#3d9bff"/><path d="m7 12.5 3.2 3.2L17.5 8.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z" fill="currentColor"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="currentColor"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.7 6h-2.1A6 6 0 1 0 18 14h2.1A8 8 0 1 1 12 4zm4 2h5v5z" fill="currentColor"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zM5 9v11h14V9z" fill="currentColor"/></symbol>
+</svg>
+
+<div id="app">
+  <!-- sidebar (computer) -->
+  <aside class="side">
+    <a class="brand" href="#home" aria-label="Crown Chess home"><svg class="crn"><use href="#i-crown"/></svg><span>Crown <b>Chess</b></span></a>
+    <nav class="snav">
+      <a href="#home" data-nav="home"><svg><use href="#i-home"/></svg>Home</a>
+      <a href="#online" data-nav="online"><svg><use href="#i-bolt"/></svg>Play Online</a>
+      <a href="#computer" data-nav="computer"><svg><use href="#i-bot"/></svg>Play Computer</a>
+      <a href="#friend" data-nav="friend"><svg><use href="#i-users"/></svg>Play a Friend</a>
+      <a href="#puzzles" data-nav="puzzles"><svg><use href="#i-puzzle"/></svg>Puzzles</a>
+      <a href="#leaderboard" data-nav="leaderboard"><svg><use href="#i-trophy"/></svg>Leaderboard</a>
+      <a href="#settings" data-nav="settings"><svg><use href="#i-gear"/></svg>Settings</a>
+    </nav>
+    <button class="mechip" id="meChip" type="button" title="Change your name"><span class="av" id="meAv">P</span><span class="mt"><b id="meName">Joining…</b><small id="meRating">Rating 800</small></span></button>
+    <div class="credit"><img src="img/logo.webp" alt="AD logo"><i></i><span>MADE BY ABDULLOH</span></div>
+  </aside>
+
+  <!-- top bar (phone) -->
+  <header class="top">
+    <a class="brand" href="#home"><svg class="crn"><use href="#i-crown"/></svg><span>Crown <b>Chess</b></span></a>
+    <button class="mechip sm" id="meChip2" type="button" title="Change your name"><span class="av" id="meAv2">P</span><b id="meName2">Joining…</b></button>
+  </header>
+
+  <main id="main">
+    <!-- HOME -->
+    <section class="view" id="v-home">
+      <div class="home">
+        <div class="hello">
+          <div>
+            <h1 id="hiName">Welcome to Crown Chess</h1>
+            <p class="muted">Play people, beat the bots, solve puzzles. No sign in needed.</p>
+          </div>
+          <div class="stats" id="homeStats">
+            <div><b id="stRating">800</b><small>Online rating</small></div>
+            <div><b id="stPuzzle">800</b><small>Puzzle rating</small></div>
+            <div><b id="stGames">0</b><small>Games</small></div>
+          </div>
+        </div>
+        <div class="resume hidden" id="resume"><span id="resumeTxt">You have a game going.</span><button class="btn green sm" id="resumeBtn" type="button">Continue</button></div>
+        <div class="tiles">
+          <a class="tile big" href="#online"><svg><use href="#i-bolt"/></svg><div><b>Play Online</b><span>Play someone from anywhere</span></div></a>
+          <a class="tile" href="#computer"><svg><use href="#i-bot"/></svg><div><b>Play Computer</b><span>7 bots, from easy to super hard</span></div></a>
+          <a class="tile" href="#friend"><svg><use href="#i-users"/></svg><div><b>Play a Friend</b><span>Send a link, play together</span></div></a>
+          <a class="tile" href="#puzzles"><svg><use href="#i-puzzle"/></svg><div><b>Puzzles</b><span>Find the best move</span></div></a>
+          <a class="tile" href="#leaderboard"><svg><use href="#i-trophy"/></svg><div><b>Leaderboard</b><span>See the best players</span></div></a>
+        </div>
+        <div class="daily card" id="dailyCard">
+          <div class="mini" id="dailyMini"></div>
+          <div class="dtxt">
+            <small><svg><use href="#i-cal"/></svg><span id="dailyDate">Daily Puzzle</span></small>
+            <h2>Daily Puzzle</h2>
+            <p class="muted" id="dailyMsg">A new puzzle every day. Can you solve it?</p>
+            <a class="btn green" href="#daily">Solve it</a>
+          </div>
+        </div>
+        <div class="card recent hidden" id="recentCard">
+          <h3>Your recent online games</h3>
+          <ul id="recentList"></ul>
+        </div>
+        <div class="credit phone"><img src="img/logo.webp" alt="AD logo"><i></i><span>MADE BY ABDULLOH</span></div>
+      </div>
+    </section>
+
+    <!-- GAME (online, computer, friend, puzzles) -->
+    <section class="view" id="v-game">
+      <div class="game">
+        <div class="bcol" id="bcol">
+          <div class="pbar" id="pTop">
+            <span class="av"></span><span class="pn"><b></b><i class="rt"></i><span class="cap"></span></span><span class="clock hidden">0:00</span>
+          </div>
+          <div class="bwrap" id="bwrap">
+            <div id="board"></div>
+            <div class="bubble hidden" id="bubble"></div>
+            <div class="toast hidden" id="toast"></div>
+          </div>
+          <div class="pbar" id="pBot">
+            <span class="av"></span><span class="pn"><b></b><i class="rt"></i><span class="cap"></span></span><span class="clock hidden">0:00</span>
+          </div>
+        </div>
+        <div class="panel card" id="panel">
+          <div class="phead" id="phead"><svg><use href="#i-bolt"/></svg><span>Play</span></div>
+          <div class="pbody" id="pbody"></div>
+          <div class="moves hidden" id="movesBox">
+            <ol class="mlist" id="mlist"></ol>
+            <div class="mnav">
+              <button type="button" class="ib" id="navFirst" aria-label="First move"><svg><use href="#i-first"/></svg></button>
+              <button type="button" class="ib" id="navPrev" aria-label="Back"><svg><use href="#i-prev"/></svg></button>
+              <button type="button" class="ib" id="navNext" aria-label="Forward"><svg><use href="#i-next"/></svg></button>
+              <button type="button" class="ib" id="navLast" aria-label="Last move"><svg><use href="#i-last"/></svg></button>
+              <button type="button" class="ib" id="flipBtn" aria-label="Flip board"><svg><use href="#i-flip"/></svg></button>
+            </div>
+          </div>
+          <div class="pact" id="pact"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- LEADERBOARD -->
+    <section class="view" id="v-leaderboard">
+      <div class="page">
+        <h1><svg><use href="#i-trophy"/></svg>Leaderboard</h1>
+        <div class="tabs" id="lbTabs">
+          <button type="button" data-t="rating" class="on">Online rating</button>
+          <button type="button" data-t="puzzles">Puzzle rating</button>
+          <button type="button" data-t="wins">Most wins</button>
+        </div>
+        <ol class="lb card" id="lbList"></ol>
+        <p class="muted center" id="lbMe"></p>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="v-settings">
+      <div class="page">
+        <h1><svg><use href="#i-gear"/></svg>Settings</h1>
+        <div class="card set">
+          <div class="row"><div><b>Your name</b><small id="setName">…</small></div><button type="button" class="btn sm" id="setNameBtn">Change</button></div>
+          <div class="row col"><b>Board</b><div class="themes" id="themes"></div></div>
+          <label class="row"><div><b>Sounds</b><small>Move and capture sounds</small></div><input type="checkbox" class="sw" id="optSound"></label>
+          <label class="row"><div><b>Show legal moves</b><small>Dots where a piece can go</small></div><input type="checkbox" class="sw" id="optDots"></label>
+          <label class="row"><div><b>Coordinates</b><small>Letters and numbers on the board</small></div><input type="checkbox" class="sw" id="optCoords"></label>
+          <label class="row"><div><b>Always promote to queen</b><small>Skip the piece picker</small></div><input type="checkbox" class="sw" id="optQueen"></label>
+        </div>
+        <div class="card about">
+          <h3>About</h3>
+          <p class="muted">Crown Chess uses the same player name as Powder Rush and Crown Racers. Your games, puzzles and settings are saved in this browser.</p>
+          <p class="muted small">Chess engine: Stockfish (GPL). Pieces: Colin M.L. Burnett (BSD). Rules: chess.js (BSD).</p>
+        </div>
+        <div class="credit phone"><img src="img/logo.webp" alt="AD logo"><i></i><span>MADE BY ABDULLOH</span></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- bottom tabs (phone) -->
+  <nav class="tabbar">
+    <a href="#home" data-nav="home"><svg><use href="#i-home"/></svg>Home</a>
+    <a href="#online" data-nav="online"><svg><use href="#i-bolt"/></svg>Play</a>
+    <a href="#computer" data-nav="computer"><svg><use href="#i-bot"/></svg>Bots</a>
+    <a href="#puzzles" data-nav="puzzles"><svg><use href="#i-puzzle"/></svg>Puzzles</a>
+    <a href="#leaderboard" data-nav="leaderboard"><svg><use href="#i-trophy"/></svg>Ranks</a>
+    <a href="#settings" data-nav="settings"><svg><use href="#i-gear"/></svg>More</a>
+  </nav>
+</div>
+
+<!-- dialogs -->
+<div class="modal hidden" id="modal" role="dialog" aria-modal="true">
+  <div class="mbox" id="mbox"></div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
