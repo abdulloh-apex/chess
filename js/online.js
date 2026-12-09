@@ -185,3 +185,11 @@ export function watchGame(id, onRow) {
     stop() { stopped = true; clearTimeout(timer); if (ch && sb) sb.removeChannel(ch); },
   };
 }
+
+/* ---------- friends ---------- */
+export const hello = () => rpc('cc_hello', auth());
+export const search = q => rpc('cc_search', { p_id: net.me ? net.me.id : null, p_query: q });
+export const friend = (other, action) => rpc('cc_friend', { ...auth(), p_other: other, p_action: action });
+export const friendsList = () => rpc('cc_friends_list', auth());
+export const invite = (friendId, tc) => rpc('cc_invite', { ...auth(), p_friend: friendId, p_tc: tc });
+export const decline = g => rpc('cc_decline', { ...auth(), p_game: g });

@@ -36,6 +36,8 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.4 5 12 10.6 17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z" fill="currentColor"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="currentColor"/></symbol>
   <symbol id="i-retry" viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.7 6h-2.1A6 6 0 1 0 18 14h2.1A8 8 0 1 1 12 4zm4 2h5v5z" fill="currentColor"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10.5 3a7.5 7.5 0 0 1 6 12l4.8 4.8-1.5 1.5-4.8-4.8A7.5 7.5 0 1 1 10.5 3zm0 2a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z" fill="currentColor"/></symbol>
+  <symbol id="i-swords" viewBox="0 0 24 24"><path d="M3 3h5l8.5 8.5-1.4 1.4 1.4 1.4 1.4-1.4 1.5 1.5-1.4 1.4L21 19l-2 2-3-3-1.4 1.4-1.5-1.5 1.4-1.4-1.4-1.4-1.4 1.4L3 8zm18 0v5l-5.5 5.5-3-3L18 5zM3 16.5l2.5 2.5L3 21.5z" fill="currentColor"/></symbol>
   <symbol id="i-cal" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zM5 9v11h14V9z" fill="currentColor"/></symbol>
 </svg>
 
@@ -47,7 +49,7 @@
       <a href="#home" data-nav="home"><svg><use href="#i-home"/></svg>Home</a>
       <a href="#online" data-nav="online"><svg><use href="#i-bolt"/></svg>Play Online</a>
       <a href="#computer" data-nav="computer"><svg><use href="#i-bot"/></svg>Play Computer</a>
-      <a href="#friend" data-nav="friend"><svg><use href="#i-users"/></svg>Play a Friend</a>
+      <a href="#friends" data-nav="friends"><svg><use href="#i-users"/></svg>Friends<span class="nbadge hidden" data-badge></span></a>
       <a href="#puzzles" data-nav="puzzles"><svg><use href="#i-puzzle"/></svg>Puzzles</a>
       <a href="#leaderboard" data-nav="leaderboard"><svg><use href="#i-trophy"/></svg>Leaderboard</a>
       <a href="#settings" data-nav="settings"><svg><use href="#i-gear"/></svg>Settings</a>
@@ -81,7 +83,7 @@
         <div class="tiles">
           <a class="tile big" href="#online"><svg><use href="#i-bolt"/></svg><div><b>Play Online</b><span>Play someone from anywhere</span></div></a>
           <a class="tile" href="#computer"><svg><use href="#i-bot"/></svg><div><b>Play Computer</b><span>7 bots, from easy to super hard</span></div></a>
-          <a class="tile" href="#friend"><svg><use href="#i-users"/></svg><div><b>Play a Friend</b><span>Send a link, play together</span></div></a>
+          <a class="tile" href="#friends"><svg><use href="#i-users"/></svg><div><b>Friends</b><span>Find friends and challenge them</span></div></a>
           <a class="tile" href="#puzzles"><svg><use href="#i-puzzle"/></svg><div><b>Puzzles</b><span>Find the best move</span></div></a>
           <a class="tile" href="#leaderboard"><svg><use href="#i-trophy"/></svg><div><b>Leaderboard</b><span>See the best players</span></div></a>
         </div>
@@ -136,6 +138,21 @@
       </div>
     </section>
 
+    <!-- FRIENDS -->
+    <section class="view" id="v-friends">
+      <div class="page">
+        <h1><svg><use href="#i-users"/></svg>Friends</h1>
+        <div class="card fbox">
+          <label class="sbox"><svg><use href="#i-search"/></svg><input type="search" id="fsIn" placeholder="Find a player by name" autocomplete="off" spellcheck="false" maxlength="20"></label>
+          <ul class="plist" id="fsList"></ul>
+        </div>
+        <div class="card fbox hidden" id="fReqCard"><h3>Friend requests</h3><ul class="plist" id="fReq"></ul></div>
+        <div class="card fbox"><div class="chead"><h3>Your friends</h3><span class="muted" id="fCount"></span></div><ul class="plist" id="fList"><li class="msg">Loading…</li></ul></div>
+        <div class="card fbox hidden" id="fOutCard"><h3>Requests you sent</h3><ul class="plist" id="fOut"></ul></div>
+        <a class="tile" href="#friend"><svg><use href="#i-link"/></svg><div><b>Play with a link</b><span>Send a game link to anyone</span></div></a>
+      </div>
+    </section>
+
     <!-- LEADERBOARD -->
     <section class="view" id="v-leaderboard">
       <div class="page">
@@ -154,6 +171,7 @@
     <section class="view" id="v-settings">
       <div class="page">
         <h1><svg><use href="#i-gear"/></svg>Settings</h1>
+        <a class="tile phone-only" href="#leaderboard"><svg><use href="#i-trophy"/></svg><div><b>Leaderboard</b><span>See the best players</span></div></a>
         <div class="card set">
           <div class="row"><div><b>Your name</b><small id="setName">…</small></div><button type="button" class="btn sm" id="setNameBtn">Change</button></div>
           <div class="row col"><b>Board</b><div class="themes" id="themes"></div></div>
@@ -178,7 +196,7 @@
     <a href="#online" data-nav="online"><svg><use href="#i-bolt"/></svg>Play</a>
     <a href="#computer" data-nav="computer"><svg><use href="#i-bot"/></svg>Bots</a>
     <a href="#puzzles" data-nav="puzzles"><svg><use href="#i-puzzle"/></svg>Puzzles</a>
-    <a href="#leaderboard" data-nav="leaderboard"><svg><use href="#i-trophy"/></svg>Ranks</a>
+    <a href="#friends" data-nav="friends"><svg><use href="#i-users"/></svg>Friends<span class="nbadge hidden" data-badge></span></a>
     <a href="#settings" data-nav="settings"><svg><use href="#i-gear"/></svg>More</a>
   </nav>
 </div>

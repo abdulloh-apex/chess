@@ -402,7 +402,7 @@ const NET = {
   async setup(mode) {
     G = this;
     if (this.row && this.row.status === 'active') { flipped = false; orient(); view = this.line.ply; showPosition(false); this.render(); return; }
-    if (this.seeking) { this.code ? this.renderLink() : this.renderSeeking(); return; }
+    if (this.seeking) { flipped = false; view = 0; orient(); showPosition(false); this.code ? this.renderLink() : this.renderSeeking(); return; }
     if (this.row) { this.stopWatch(); this.row = null; }
     this.mode = mode;
     this.line = new Line(); this.my = 'w'; this.showMoves = false; this.clocks = false; flipped = false;
@@ -425,7 +425,7 @@ const NET = {
         `<button type="button" class="btn green big" id="seekGo">Play</button>
          <button type="button" class="btn wide" id="toFriend"><svg><use href="#i-users"/></svg>Play a Friend</button>`);
       $('seekGo').onclick = () => this.startSeek();
-      $('toFriend').onclick = () => { location.hash = '#friend'; };
+      $('toFriend').onclick = () => { location.hash = '#friends'; };
       On.lobby().then(l => {
         const el = $('lobbyTxt'); if (!el || !l) return;
         const w = Object.values(l.waiting || {}).reduce((a, b) => a + b, 0);
@@ -489,7 +489,8 @@ const NET = {
     try {
       const r = await On.challenge(S.friendTc);
       if (!r || !r.ok) { toast('Could not make a link. Try again.'); return; }
-      this.code = r.code; this.seeking = true;
+      this.blank();
+      this.code = r.code; this.seeking = true; this.invite = null;
       history.replaceState(null, '', location.pathname + '#friend');
       this.renderLink();
       this.linkLoop();
@@ -500,6 +501,14 @@ const NET = {
 
   renderLink() {
     if (G !== this) return;
+    if (this.invite) {
+      const f = this.invite;
+      setPanel('Challenge', 'swords', `<div class="seekbox"><div class="spin"></div><b>Waiting for ${esc(f.name)} to say yes…</b>
+        <span class="muted">${esc(tcLabel(f.tc))} · friendly game</span><span class="muted small">They need to have Crown Chess open to see your challenge.</span></div>`,
+        `<button type="button" class="btn wide" id="linkStop">Cancel</button>`);
+      $('linkStop').onclick = () => { this.seeking = false; clearTimeout(this.seekTimer); On.cancelSeek(); this.code = null; this.invite = null; location.hash = '#friends'; };
+      return;
+    }
     setPanel('Play a Friend', 'users', `<div class="seekbox"><div class="spin"></div><b>Waiting for your friend…</b><span class="muted">Send them this link:</span></div>
       <div class="linkbox"><input type="text" readonly value="${esc(this.linkUrl())}" id="linkIn"><button type="button" class="btn sm" id="linkCopy">Copy</button></div>`,
       `${navigator.share ? '<button type="button" class="btn green wide" id="linkShare"><svg><use href="#i-link"/></svg>Share link</button>' : ''}<button type="button" class="btn wide" id="linkStop">Cancel</button>`);
@@ -515,18 +524,40 @@ const NET = {
       const r = await On.joinCode(this.code);
       if (!this.seeking) return;
       if (r && r.ok && r.status === 'active') { this.seeking = false; this.open(r.game); return; }
-      if (r && !r.ok && r.error !== 'auth') { this.seeking = false; toast('That link stopped working. Make a new one.'); this.renderSetup(); return; }
+      if (r && !r.ok && r.error !== 'auth') {
+        const f = this.invite;
+        this.seeking = false; this.code = null; this.invite = null;
+        if (f) { toast(r.error === 'declined' ? `${f.name} said no this time.` : 'The challenge ended.', 2400); if (G === this) location.hash = '#friends'; return; }
+        toast('That link stopped working. Make a new one.'); this.renderSetup(); return;
+      }
     } catch (e) {}
     this.seekTimer = setTimeout(() => this.linkLoop(), 2500);
+  },
+
+  // challenge a friend from the Friends page
+  async inviteFriend(f, tc) {
+    SFX.unlock();
+    if (this.row && this.row.status === 'active') { toast('Finish your game first!'); return; }
+    if (!(await this.ready())) return;
+    try {
+      const r = await On.invite(f.id, tc);
+      if (!r || !r.ok) { toast(r && r.error === 'notfriends' ? `You and ${f.name} are not friends yet.` : 'Could not send the challenge.'); return; }
+      this.blank(f.name);
+      this.code = r.code; this.seeking = true; this.invite = { ...f, tc };
+      this.mode = 'friend';
+      if (location.hash === '#friend') route(); else location.hash = '#friend';
+      this.linkLoop();
+    } catch (e) { toast("Can't reach the internet right now."); }
   },
 
   // someone opened ?play=CODE
   async joinLink(code) {
     G = this; this.mode = 'friend';
-    show('game'); markNav('friend');
+    show('game'); markNav('friends');
     this.line = new Line(); this.players = { w: meAsPlayer(), b: { name: 'Friend' } }; orient(); view = 0; showPosition(false);
     setPanel('Play a Friend', 'users', '<div class="seekbox"><div class="spin"></div><b>Joining the game…</b></div>', '');
     if (!(await this.ready())) { this.renderSetup(); return; }
+    if (this.seeking) { this.seeking = false; clearTimeout(this.seekTimer); this.code = null; this.invite = null; }
     try {
       const r = await On.joinCode(code);
       if (r && r.ok && r.status === 'active') { this.open(r.game); return; }
@@ -554,6 +585,13 @@ const NET = {
     clearInterval(this.clockTimer);
     this.clockTimer = setInterval(() => this.tickClocks(), 100);
     if (G === this) { location.hash = this.mode === 'friend' ? '#friend' : '#online'; }
+  },
+
+  // an empty board while we wait for someone
+  blank(name) {
+    this.stopWatch(); this.row = null; this.line = new Line(); this.my = 'w'; this.showMoves = false; this.clocks = false;
+    this.players = { w: meAsPlayer(), b: name ? { name } : { name: 'Opponent', avStyle: 'background:#4b4844' } };
+    if (G === this) { flipped = false; view = 0; orient(); showPosition(false); }
   },
 
   stopWatch() { if (this.watch) this.watch.stop(); this.watch = null; clearInterval(this.pingTimer); clearInterval(this.clockTimer); },
@@ -877,18 +915,18 @@ const PZ = {
 };
 
 /* ================= me, ratings, leaderboard ================= */
-const stats = { rating: 800, puzzle_rating: null, games: 0 };
+const stats = { rating: 800, puzzle_rating: null, games: 0, verified: false };
 const myPuzzleRating = () => stats.puzzle_rating ?? S.plocal;
 function meAsPlayer() {
   const m = On.net.me;
-  return { name: m ? m.name : 'You', rating: stats.rating, verified: m && m.verified };
+  return { name: m ? m.name : 'You', rating: stats.rating, verified: stats.verified };
 }
 function updateMe() {
   const m = On.net.me;
   const name = m ? m.name : (On.net.joinFailed ? 'Offline' : 'Joining…');
   for (const [a, b] of [['meAv', 'meName'], ['meAv2', 'meName2']]) {
     $(a).textContent = (m ? m.name : 'P').trim().charAt(0).toUpperCase();
-    $(b).innerHTML = esc(name) + (m && m.verified ? VB : '');
+    $(b).innerHTML = esc(name) + (m && stats.verified ? VB : '');
   }
   $('meRating').textContent = `Rating ${stats.rating} · Puzzles ${myPuzzleRating()}`;
   $('stRating').textContent = stats.rating;
@@ -904,7 +942,7 @@ async function refreshStats() {
   try {
     const p = await On.profile(On.net.me.id);
     if (p && p.ok) {
-      stats.rating = p.rating; stats.games = p.games;
+      stats.rating = p.rating; stats.games = p.games; stats.verified = !!p.verified;
       stats.puzzle_rating = p.puzzles > 0 ? p.puzzle_rating : null;
       if (p.puzzles > 0) { S.plocal = p.puzzle_rating; save(); }
     }
@@ -968,12 +1006,167 @@ async function loadBoard() {
   if (req !== lbReq) return;
   if (!r || !r.rows) { L.innerHTML = `<li class="msg">${On.NAME_MSG.net}</li>`; return; }
   const me = On.net.me;
-  L.innerHTML = r.rows.length ? r.rows.map(x => `<li class="${me && x.id === me.id ? 'me' : ''}"><span class="rk">${x.rank}</span><span class="nm">${esc(x.name)}${x.verified ? VB : ''}</span><span class="vl">${Number(x.value).toLocaleString()}</span></li>`).join('')
+  L.innerHTML = r.rows.length ? r.rows.map(x => `<li class="${me && x.id === me.id ? 'me' : ''}" data-pid="${x.id}"><span class="rk">${x.rank}</span><span class="nm">${esc(x.name)}${x.verified ? VB : ''}</span><span class="vl">${Number(x.value).toLocaleString()}</span></li>`).join('')
     : `<li class="msg">Nobody is here yet. ${tab === 'puzzles' ? 'Solve a puzzle' : tab === 'wins' ? 'Win an online game' : 'Play an online game'} to be the first!</li>`;
   if (me && r.me && r.me.rank) M.textContent = `You are #${r.me.rank} out of ${Number(r.total).toLocaleString()}`;
   const mine = L.querySelector('.me'); if (mine) mine.scrollIntoView({ block: 'nearest' });
 }
 document.querySelectorAll('#lbTabs button').forEach(b => b.onclick = () => { lbTab = b.dataset.t; SFX.click(); loadBoard(); });
+$('lbList').addEventListener('click', e => { const li = e.target.closest('[data-pid]'); if (li) openProfile(Number(li.dataset.pid)); });
+
+
+/* ================= friends ================= */
+const tcLabel = tc => { const t = TCS.find(x => x[0] === tc); return t ? `${t[1]} ${t[2]}` : tc; };
+let fcache = { friends: [], incoming: [], outgoing: [] };
+const relationOf = id => {
+  if (On.net.me && id === On.net.me.id) return 'me';
+  if (fcache.friends.some(f => f.id === id)) return 'friends';
+  if (fcache.outgoing.some(f => f.id === id)) return 'sent';
+  if (fcache.incoming.some(f => f.id === id)) return 'received';
+  return 'none';
+};
+const avOf = p => `<span class="av">${esc((p.name || '?').trim().charAt(0).toUpperCase())}</span>`;
+
+function relButtons(p, rel) {
+  if (rel === 'me') return '<span class="muted small">You</span>';
+  if (rel === 'friends') return `<button type="button" class="btn green sm" data-act="challenge" data-id="${p.id}"><svg><use href="#i-swords"/></svg>Play</button>`;
+  if (rel === 'sent') return '<button type="button" class="btn ghost sm" disabled>Requested</button>';
+  if (rel === 'received') return `<button type="button" class="btn green sm" data-act="accept" data-id="${p.id}">Accept</button><button type="button" class="ib sm" data-act="decline" data-id="${p.id}" aria-label="Decline"><svg><use href="#i-x"/></svg></button>`;
+  return `<button type="button" class="btn sm" data-act="add" data-id="${p.id}">Add friend</button>`;
+}
+
+function playerRow(p, rel, extra = '') {
+  const sub = p.playing ? '<small class="on">Playing a game</small>' : p.online ? '<small class="on">Online now</small>' : (p.rating ? `<small>Rating ${esc(p.rating)}</small>` : '');
+  return `<li data-pid="${p.id}"><span class="avw" data-act="profile" data-id="${p.id}">${avOf(p)}${p.online !== undefined ? `<i class="odot${p.online ? ' on' : ''}"></i>` : ''}</span>
+    <span class="pi" data-act="profile" data-id="${p.id}"><b>${esc(p.name)}${p.verified ? VB : ''}</b>${sub}</span>
+    <span class="pa">${relButtons(p, rel)}${extra}</span></li>`;
+}
+
+const known = new Map(); // id -> player info we have seen
+const remember = list => { for (const p of list || []) known.set(p.id, { ...known.get(p.id), ...p }); };
+
+async function loadFriends() {
+  if (!(await On.ensureJoined())) return null;
+  try {
+    const r = await On.friendsList();
+    if (r && r.ok) { fcache = r; remember(r.friends); remember(r.incoming); remember(r.outgoing); setBadge(r.incoming.length); }
+    return r;
+  } catch (e) { return null; }
+}
+
+async function renderFriends() {
+  const r = await loadFriends();
+  if (!$('v-friends').classList.contains('on')) return;
+  const list = $('fList');
+  if (!r || !r.ok) { list.innerHTML = `<li class="msg">${On.NAME_MSG.net}</li>`; return; }
+  const put = (el, html) => { if (el.innerHTML !== html) el.innerHTML = html; };
+  $('fReqCard').classList.toggle('hidden', !r.incoming.length);
+  put($('fReq'), r.incoming.map(p => playerRow(p, 'received')).join(''));
+  $('fOutCard').classList.toggle('hidden', !r.outgoing.length);
+  put($('fOut'), r.outgoing.map(p => playerRow(p, 'sent')).join(''));
+  $('fCount').textContent = r.friends.length ? `${r.friends.length}` : '';
+  put(list, r.friends.length ? r.friends.map(p => playerRow(p, 'friends', `<button type="button" class="ib sm" data-act="remove" data-id="${p.id}" aria-label="Remove friend"><svg><use href="#i-x"/></svg></button>`)).join('')
+    : '<li class="msg">No friends yet. Search for your friend\'s name above and tap "Add friend".</li>');
+  if ($('fsIn').value.trim()) doSearch();
+}
+
+let searchT = 0, searchReq = 0;
+async function doSearch() {
+  const q = $('fsIn').value.trim(), L = $('fsList'), req = ++searchReq;
+  if (!q) { L.innerHTML = ''; return; }
+  let r = null;
+  try { r = await On.search(q); } catch (e) {}
+  if (req !== searchReq) return;
+  if (!Array.isArray(r)) { L.innerHTML = `<li class="msg">${On.NAME_MSG.net}</li>`; return; }
+  remember(r);
+  const html = r.length ? r.map(p => playerRow(p, p.relation)).join('') : `<li class="msg">Nobody is called "${esc(q)}". Check the spelling!</li>`;
+  if (L.innerHTML !== html) L.innerHTML = html;
+}
+$('fsIn').addEventListener('input', () => { clearTimeout(searchT); searchT = setTimeout(doSearch, 250); });
+
+async function friendAction(act, id) {
+  const p = known.get(id) || { id, name: 'Player' };
+  if (act === 'profile') { openProfile(id); return; }
+  if (act === 'challenge') { openChallenge(p); return; }
+  if (act === 'remove') { confirmBox('Remove friend?', `Remove ${p.name} from your friends?`, 'Remove', async () => { await On.friend(id, 'remove').catch(() => {}); renderFriends(); }); return; }
+  if (!(await On.ensureJoined())) { toast("Can't reach the internet right now."); return; }
+  try {
+    const r = await On.friend(id, act);
+    if (r && r.ok) {
+      SFX.click();
+      if (act === 'add') toast(r.relation === 'friends' ? `You and ${p.name} are friends now!` : `Friend request sent to ${p.name}`);
+      if (act === 'accept') { toast(`You and ${p.name} are friends now!`); SFX.right(); }
+    } else if (r && r.error === 'full') toast('You have too many friends!');
+  } catch (e) { toast("Can't reach the internet right now."); }
+  await renderFriends();
+  if (!$('modal').classList.contains('hidden') && $('mbox').querySelector('.prof')) openProfile(id);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || !b.closest('#v-friends, #mbox')) return;
+  if (b.closest('#mbox') && !b.closest('.prof')) return;
+  friendAction(b.dataset.act, Number(b.dataset.id));
+});
+
+async function openProfile(id) {
+  let p = null;
+  try { [p] = await Promise.all([On.profile(id), loadFriends()]); } catch (e) {}
+  if (!p || !p.ok) { toast(On.NAME_MSG.net); return; }
+  remember([{ id, name: p.name, verified: p.verified, rating: p.rating, online: p.online }]);
+  const rel = relationOf(id);
+  openModal(`<div class="prof">${avOf(p)}<h2>${esc(p.name)}${p.verified ? VB : ''}</h2>
+      <span class="muted small">${p.online ? '<span style="color:#7fdc6a">● Online now</span>' : 'Offline'}</span></div>
+    <div class="pstats"><div><b>${p.rating}</b><small>Rating</small></div><div><b>${p.puzzle_rating}</b><small>Puzzles</small></div><div><b>${p.games}</b><small>Games</small></div>
+      <div><b>${p.wins}</b><small>Wins</small></div><div><b>${p.losses}</b><small>Losses</small></div><div><b>${p.draws}</b><small>Draws</small></div></div>
+    <div class="prof"><div class="arow">${relButtons(p, rel)}</div>${rel === 'friends' ? `<button type="button" class="btn ghost sm" data-act="remove" data-id="${id}">Remove friend</button>` : ''}</div>`);
+}
+
+function openChallenge(f) {
+  openModal(`<div class="chal"><svg class="big"><use href="#i-swords"/></svg><h2>Play ${esc(f.name)}${f.verified ? VB : ''}</h2>
+    <p class="muted" style="margin:0">Pick a time. ${esc(f.name)} gets your challenge right away${f.online === false ? ' when they open Crown Chess' : ''}.</p></div>
+    <div class="tcs">${TCS.map(([k, a, b]) => `<button type="button" class="tc" data-tc="${k}">${a}<small>${b}</small></button>`).join('')}</div>`);
+  $('mbox').querySelectorAll('[data-tc]').forEach(b => b.onclick = () => { closeModal(); NET.inviteFriend(f, b.dataset.tc); });
+}
+
+/* friend requests and challenges arrive here */
+function setBadge(n) {
+  document.querySelectorAll('[data-badge]').forEach(el => { el.textContent = n > 9 ? '9+' : n; el.classList.toggle('hidden', !n); });
+}
+const seenChallenges = new Set();
+let lastReq = -1, helloT = 0;
+async function helloLoop() {
+  clearTimeout(helloT);
+  if (On.net.me && document.visibilityState !== 'hidden') {
+    try {
+      const r = await On.hello();
+      if (r && r.ok) {
+        if (stats.verified !== !!r.verified) { stats.verified = !!r.verified; updateMe(); }
+        setBadge(r.requests.length);
+        if (r.requests.length !== lastReq) {
+          if (lastReq >= 0 && r.requests.length > lastReq) { SFX.right(); toast(`${r.requests[r.requests.length - 1].name} wants to be your friend!`, 2400); }
+          lastReq = r.requests.length;
+        }
+        if ($('v-friends').classList.contains('on')) renderFriends();
+        for (const c of r.challenges) showChallenge(c);
+      } else if (r && r.error === 'auth') On.syncMe();
+    } catch (e) {}
+  }
+  helloT = setTimeout(helloLoop, 8000);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') helloLoop(); });
+
+function showChallenge(c) {
+  if (seenChallenges.has(c.game)) return;
+  if (NET.row && NET.row.status === 'active') return;      // busy playing
+  if (!$('modal').classList.contains('hidden')) return;    // try again next time
+  seenChallenges.add(c.game);
+  SFX.start();
+  openModal(`<div class="chal">${avOf(c)}<h2>${esc(c.name)}${c.verified ? VB : ''}</h2><p class="muted" style="margin:0">wants to play you!</p>
+      <b>${esc(tcLabel(c.tc))} · friendly game</b></div>
+    <div class="arow"><button type="button" class="btn" id="chNo">No thanks</button><button type="button" class="btn green" id="chYes"><svg><use href="#i-swords"/></svg>Play</button></div>`);
+  $('chNo').onclick = () => { closeModal(); On.decline(c.game).catch(() => {}); };
+  $('chYes').onclick = () => { closeModal(); NET.joinLink(c.code); };
+}
 
 /* ================= settings ================= */
 function renderSettings() {
@@ -1036,7 +1229,8 @@ function route() {
   closeModalIfResult();
   switch (h) {
     case 'online': show('game'); markNav('online'); NET.setup('online'); break;
-    case 'friend': show('game'); markNav('friend'); NET.setup('friend'); break;
+    case 'friend': show('game'); markNav('friends'); NET.setup('friend'); break;
+    case 'friends': show('friends'); markNav('friends'); renderFriends(); break;
     case 'computer': show('game'); markNav('computer');
       if (CPU.line && !CPU.over && CPU.bot) { G = CPU; flipped = false; orient(); goLive(false); CPU.panel(); if (!CPU.thinking && CPU.line.chess.turn() !== CPU.my) CPU.botMove(); }
       else CPU.setup();
@@ -1082,6 +1276,7 @@ document.addEventListener('pointerdown', () => SFX.unlock(), { once: true });
   } else route();
   await On.syncMe();
   refreshStats();
+  helloLoop();
   // jump back into a game that is still going
   try {
     const g = await On.activeGame();
