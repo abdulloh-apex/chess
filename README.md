@@ -1,0 +1,40 @@
+# Crown Chess
+
+Crown Chess is a chess website that runs in your browser. Play people online, play the computer, play a friend with a link, and solve puzzles.
+
+## Play
+
+Play online at **https://abdulloh-apex.github.io/chess/**
+
+## Features
+
+- **Play Online:** get matched with another player. Time controls: 1 min, 3 | 2, 5 min and 10 min. Clocks, draw offers, resign, abort, and a "claim win" button if the other player leaves.
+- **Ratings:** everyone starts at 800. Online games change your rating, just like on big chess sites.
+- **Play a Friend:** make a link, send it, and the game starts when your friend opens it. Friend games don't change your rating.
+- **Play Computer:** 7 bots, from Pip (250) to Crown Master (3000), with hints and undo. Beat a bot to earn its crown.
+- **Puzzles:** hundreds of puzzles (checkmates and winning moves) with a puzzle rating and streaks.
+- **Daily Puzzle:** a new puzzle every day, the same for everyone.
+- **Leaderboard:** online rating, puzzle rating and most wins.
+- **Your name:** the same player name as in Powder Rush and Crown Racers. Rude names are blocked.
+- **Settings:** 6 board colors, sounds, legal move dots, coordinates, auto-queen.
+- Works on phones and computers. No sign in.
+
+## How it works
+
+- Plain HTML, CSS and JavaScript. No build step. GitHub Pages serves the files.
+- `vendor/chess.js` checks the chess rules.
+- `vendor/stockfish/` is the Stockfish chess engine (lite, single-threaded WASM) for the bots and hints.
+- `data/puzzles.json` holds the puzzles. Each one was found and checked with Stockfish.
+- Online play uses the same Supabase project as Powder Rush and Crown Racers:
+  - `supabase/chess.sql` makes the tables and functions (already run on the project).
+  - `supabase/functions/chess-move` is an Edge Function that checks every online move is legal before saving it.
+
+## Made by
+
+Made by Abdulloh.
+
+## Credits
+
+- [Stockfish](https://stockfishchess.org/) and [stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0, see `vendor/stockfish/Copying.txt`)
+- [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause)
+- Chess pieces by Colin M.L. Burnett (BSD license)
