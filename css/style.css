@@ -274,6 +274,50 @@ h1{font-size:28px;font-weight:800} h2{font-size:22px;font-weight:800} h3{font-si
 .res-vs em{font-style:normal;color:var(--muted);font-weight:800}
 .diff{font:800 20px/1 var(--head);text-align:center}
 
+
+/* friends */
+.snav a,.tabbar a{position:relative}
+.nbadge{margin-left:auto;background:var(--red);color:#fff;border-radius:99px;min-width:20px;height:20px;padding:0 6px;font:800 11.5px/20px var(--font);text-align:center}
+.phone-only{display:none}
+.fbox{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.chead{display:flex;align-items:center;justify-content:space-between}
+.sbox{display:flex;align-items:center;gap:10px;background:#22201d;border:2px solid var(--line);border-radius:10px;padding:0 12px}
+.sbox:focus-within{border-color:var(--green)}
+.sbox svg{width:20px;height:20px;color:var(--muted)}
+.sbox input{flex:1;min-width:0;background:none;border:0;color:#fff;font:700 16px var(--font);padding:12px 0;outline:none}
+.sbox input::-webkit-search-cancel-button{filter:invert(1)}
+.plist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.plist:empty{display:none}
+.plist li{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.16);border-radius:10px;padding:8px 10px}
+.plist li.msg{justify-content:center;color:var(--muted);background:none;padding:10px}
+.plist .avw{position:relative;cursor:pointer}
+.plist .av{width:40px;height:40px;border-radius:8px}
+.odot{position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:50%;background:#6d6a66;border:2.5px solid var(--card)}
+.odot.on{background:#5fd35a}
+.plist .pi{flex:1;min-width:0;display:flex;flex-direction:column;cursor:pointer}
+.plist .pi b{display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plist .pi b svg{width:15px;height:15px}
+.plist .pi small{color:var(--muted);font-size:12.5px;font-weight:700}
+.plist .pi small.on{color:#7fdc6a}
+.plist .pa{display:flex;gap:6px;align-items:center}
+.ib.sm{height:34px;width:34px}
+.prof{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.prof .av{width:72px;height:72px;border-radius:14px;font-size:32px}
+.prof h2{display:flex;align-items:center;gap:6px}
+.prof h2 svg{width:20px;height:20px}
+.pstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pstats div{background:rgba(0,0,0,.18);border-radius:10px;padding:10px 6px;text-align:center}
+.pstats b{display:block;font:800 19px/1.1 var(--head)}
+.pstats small{color:var(--muted);font-size:11.5px;font-weight:700}
+.chal{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.chal .av{width:64px;height:64px;border-radius:12px;font-size:28px}
+.chal h2{display:flex;align-items:center;gap:6px}
+.chal h2 svg{width:20px;height:20px}
+.chal .big{width:40px;height:40px;color:var(--gold)}
+.lb li{cursor:pointer}
+.lb li:hover{background:rgba(255,255,255,.07)}
+.pbar .pn b svg.vb,.mechip b svg{width:15px;height:15px}
+
 /* ============ phone ============ */
 @media (max-width:900px){
   .panel{width:330px}
@@ -295,6 +339,8 @@ h1{font-size:28px;font-weight:800} h2{font-size:22px;font-weight:800} h3{font-si
   .tabbar a.on svg{color:var(--gold)}
   .view{padding:14px}
   .credit.phone{display:inline-flex;align-self:center;margin:6px auto 4px}
+  .phone-only{display:flex}
+  .tabbar .nbadge{position:absolute;top:4px;left:calc(50% + 6px);min-width:17px;height:17px;line-height:17px;font-size:10px;padding:0 4px;margin:0}
   h1{font-size:24px} .hello h1{font-size:24px}
   .hello{flex-direction:column;align-items:stretch}
   .stats div{flex:1;min-width:0;padding:8px 6px}
