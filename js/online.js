@@ -193,3 +193,8 @@ export const friend = (other, action) => rpc('cc_friend', { ...auth(), p_other: 
 export const friendsList = () => rpc('cc_friends_list', auth());
 export const invite = (friendId, tc) => rpc('cc_invite', { ...auth(), p_friend: friendId, p_tc: tc });
 export const decline = g => rpc('cc_decline', { ...auth(), p_game: g });
+
+/* ---------- chat ---------- */
+export const chatSend = (game, to, body) => rpc('cc_chat_send', { ...auth(), p_game: game || null, p_to: to || null, p_body: body });
+export const chatGet = (game, after) => rpc('cc_chat_get', { ...auth(), p_game: game, p_after: after || 0 });
+export const dmGet = (friend, after) => rpc('cc_dm_get', { ...auth(), p_friend: friend, p_after: after || 0 });
