@@ -11,6 +11,7 @@ Play online at **https://abdulloh-apex.github.io/chess/**
 - **Play Online:** get matched with another player. Time controls: 1 min, 3 | 2, 5 min and 10 min. Clocks, draw offers, resign, abort, and a "claim win" button if the other player leaves.
 - **Ratings:** everyone starts at 800. Online games change your rating, just like on big chess sites.
 - **Friends:** search for a player by name, send a friend request, and challenge your friends to a game. They get a pop-up and can say Play or No thanks. You can see who is online.
+- **Chat:** chat with the other player during online games (with quick messages like "Good luck!"), and private chat with friends. Rude words, links, phone numbers, emails and social media names are blocked. You can mute the other player, or turn chat off in Settings.
 - **Play with a link:** make a link, send it, and the game starts when your friend opens it. Friend games don't change your rating.
 - **Checkmark:** only Abdulloh has the blue checkmark in Crown Chess (the `cc_badges` table).
 - **Play Computer:** 7 bots, from Pip (250) to Crown Master (3000), with hints and undo. Beat a bot to earn its crown.
@@ -28,7 +29,7 @@ Play online at **https://abdulloh-apex.github.io/chess/**
 - `vendor/stockfish/` is the Stockfish chess engine (lite, single-threaded WASM) for the bots and hints.
 - `data/puzzles.json` holds the puzzles. Each one was found and checked with Stockfish.
 - Online play uses the same Supabase project as Powder Rush and Crown Racers:
-  - `supabase/chess.sql` and `supabase/friends.sql` make the tables and functions (already run on the project).
+  - `supabase/chess.sql`, `supabase/friends.sql` and `supabase/chat.sql` make the tables and functions (already run on the project).
   - `supabase/functions/chess-move` is an Edge Function that checks every online move is legal before saving it.
 
 ## Made by

@@ -19,7 +19,7 @@ const SKEY = 'cc_save_v1';
 const S = Object.assign({
   theme: 'green', sound: true, dots: true, coords: true, queen: false,
   beaten: [], botId: 'pip', botColor: 'w', tc: '5+0', friendTc: '10+0',
-  seen: [], plocal: 800, streak: 0, best: 0, daily: '', namePrompted: false,
+  seen: [], plocal: 800, streak: 0, best: 0, daily: '', namePrompted: false, chat: true,
 }, (() => { try { return JSON.parse(localStorage.getItem(SKEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} };
 
@@ -177,6 +177,7 @@ function setPanel(title, icon, body, actions) {
   $('phead').innerHTML = `<svg><use href="#i-${icon}"/></svg><span>${esc(title)}</span>`;
   $('pbody').innerHTML = body || '';
   $('pact').innerHTML = actions || '';
+  $('chatBox').classList.add('hidden');
 }
 
 let toastT = 0;
@@ -194,6 +195,8 @@ function bubble(msg, ms = 3200) {
 /* ---------------- modal ---------------- */
 let modalClose = null;
 function openModal(html, onClose) {
+  if (modalClose) { const f = modalClose; modalClose = null; f(); }
+  $('mbox').className = 'mbox';
   $('mbox').innerHTML = `<button type="button" class="x" aria-label="Close"><svg><use href="#i-x"/></svg></button>` + html;
   $('modal').classList.remove('hidden');
   modalClose = onClose || null;
@@ -227,6 +230,91 @@ const REASON = {
   stalemate: 'by stalemate', repetition: 'by repetition', fifty: 'by the 50-move rule', material: 'by not enough pieces to win',
   agreement: 'by agreement', aborted: 'Game aborted',
 };
+
+
+/* ---------------- chat ---------------- */
+const QUICK = ['Hi! 👋', 'Good luck!', 'Nice move!', 'Oops 😅', 'Good game!', 'Thanks!', 'Rematch?'];
+const CHAT_ERR = {
+  rude: "Let's keep it friendly! That message was not sent.", link: 'Links are not allowed in chat.',
+  info: 'To stay safe, never share your phone number, email, address or social media.',
+  slow: 'Slow down a little!', long: 'That message is too long.', notfriends: 'You can only chat with friends.',
+  closed: 'This chat is closed now.', net: "Couldn't send. Try again.",
+};
+class ChatView {
+  constructor(root) {
+    this.root = root; this.box = root.querySelector('.cmsgs'); this.form = root.querySelector('.cform'); this.input = this.form.querySelector('input');
+    this.key = null; this.last = 0; this.timer = 0; this.muted = false;
+    this.form.addEventListener('submit', e => { e.preventDefault(); this.send(this.input.value); });
+    const q = root.querySelector('.cquick');
+    if (q) {
+      q.innerHTML = QUICK.map(t => `<button type="button">${esc(t)}</button>`).join('');
+      q.addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.send(b.textContent, true); });
+    }
+  }
+  // o: { key, me, names, fetch(after), post(body), every, alive(), empty, onNew(n) }
+  start(o) {
+    if (this.key === o.key) { this.o = o; return; }
+    this.stop(); this.o = o; this.key = o.key; this.last = 0; this.muted = false;
+    this.box.innerHTML = `<div class="cempty">${esc(o.empty || 'No messages yet. Say hi!')}</div>`;
+    this.poll(true);
+  }
+  stop() { clearTimeout(this.timer); this.key = null; }
+  async poll(first) {
+    clearTimeout(this.timer);
+    const key = this.key; if (!key) return;
+    try { const r = await this.o.fetch(this.last); if (key !== this.key) return; if (r && r.ok) this.add(r.messages, !first); } catch (e) {}
+    if (key === this.key && (!this.o.alive || this.o.alive())) this.timer = setTimeout(() => this.poll(), this.o.every || 2500);
+  }
+  add(list, fromPoll) {
+    let fresh = 0;
+    for (const m of list || []) {
+      if (m.id <= this.last) continue;
+      this.last = m.id;
+      const mine = m.sender === this.o.me;
+      if (!mine && this.muted) continue;
+      if (!mine) fresh++;
+      this.box.querySelector('.cempty')?.remove();
+      const d = document.createElement('div');
+      d.className = 'cm' + (mine ? ' me' : '');
+      d.innerHTML = (mine ? '' : `<i>${esc((this.o.names || {})[m.sender] || '')}</i>`) + esc(m.body);
+      this.box.appendChild(d);
+    }
+    this.box.scrollTop = this.box.scrollHeight;
+    if (fresh && fromPoll) this.o.onNew?.(fresh);
+  }
+  note(text, bad) {
+    this.box.querySelector('.cempty')?.remove();
+    const d = document.createElement('div'); d.className = 'cnote' + (bad ? ' bad' : ''); d.textContent = text;
+    this.box.appendChild(d); this.box.scrollTop = this.box.scrollHeight;
+  }
+  async send(text, quick) {
+    text = String(text || '').trim();
+    if (!text || !this.key) return;
+    if (!quick) this.input.value = '';
+    let r = null;
+    try { r = await this.o.post(text); } catch (e) {}
+    if (r && r.ok) { this.add([{ id: r.id, sender: this.o.me, body: r.body }]); SFX.click(); return; }
+    if (!quick && (!r || r.error === 'slow')) this.input.value = text;
+    this.note(CHAT_ERR[r && r.error] || CHAT_ERR.net, true);
+    SFX.illegal();
+  }
+}
+const gameChat = new ChatView($('chatBox'));
+$('chatMute').onclick = () => {
+  gameChat.muted = !gameChat.muted;
+  $('chatMute').classList.toggle('on', gameChat.muted);
+  gameChat.note(gameChat.muted ? 'You muted the other player. You won\'t see their messages.' : 'Unmuted.');
+};
+
+// a small message at the top of the screen (works on every page)
+let noteT = 0;
+function notify(text, onClick) {
+  let n = $('gnote');
+  if (!n) { n = document.createElement('button'); n.type = 'button'; n.id = 'gnote'; n.className = 'gnote hidden'; document.body.appendChild(n); }
+  n.textContent = text; n.classList.remove('hidden');
+  n.onclick = () => { n.classList.add('hidden'); onClick?.(); };
+  clearTimeout(noteT); noteT = setTimeout(() => n.classList.add('hidden'), 4500);
+}
 
 /* ================= PLAY THE COMPUTER ================= */
 const CPU = {
@@ -579,6 +667,8 @@ const NET = {
     this.apply(row, true);
     SFX.start();
     this.watch = On.watchGame(id, r => this.apply(r));
+    this.doneAt = 0;
+    this.startChat(row);
     clearInterval(this.pingTimer);
     this.pingTimer = setInterval(() => this.ping(), 10000);
     this.ping();
@@ -589,7 +679,7 @@ const NET = {
 
   // an empty board while we wait for someone
   blank(name) {
-    this.stopWatch(); this.row = null; this.line = new Line(); this.my = 'w'; this.showMoves = false; this.clocks = false;
+    this.stopWatch(); gameChat.stop(); this.row = null; this.line = new Line(); this.my = 'w'; this.showMoves = false; this.clocks = false;
     this.players = { w: meAsPlayer(), b: name ? { name } : { name: 'Opponent', avStyle: 'background:#4b4844' } };
     if (G === this) { flipped = false; view = 0; orient(); showPosition(false); }
   },
@@ -633,7 +723,27 @@ const NET = {
     else if (row.status === 'done' && first) this.finished(true);
   },
 
-  render() {
+  render() { this.renderPanel(); this.showChat(); },
+
+  showChat() {
+    const on = G === this && !!this.row && S.chat && $('v-game').classList.contains('on');
+    $('chatBox').classList.toggle('hidden', !on);
+  },
+
+  startChat(row) {
+    if (!S.chat || !On.net.me) return;
+    const id = row.id;
+    gameChat.start({
+      key: 'g' + id, me: On.net.me.id, names: { [row.white]: row.white_name, [row.black]: row.black_name },
+      fetch: after => On.chatGet(id, after), post: body => On.chatSend(id, null, body), every: 2500,
+      alive: () => !!this.row && this.row.id === id && (this.row.status === 'active' || Date.now() - (this.doneAt || 0) < 180000),
+      empty: 'No messages yet. Say hi!',
+      onNew: () => { SFX.tick(); if (G !== this || !$('v-game').classList.contains('on')) notify(`💬 New message in your game`, () => { location.hash = this.mode === 'friend' ? '#friend' : '#online'; }); },
+    });
+    $('chatMute').classList.toggle('on', false);
+  },
+
+  renderPanel() {
     if (G !== this || !this.row) return;
     const r = this.row;
     const title = this.mode === 'friend' ? 'Friend game' : `${TCS.find(t => t[0] === r.tc)?.[1] || r.tc} ${TCS.find(t => t[0] === r.tc)?.[2] || ''}`;
@@ -732,6 +842,7 @@ const NET = {
 
   finished(quiet) {
     const r = this.row;
+    this.doneAt = Date.now();
     if (G === this) { board.setMovable(null); this.render(); this.tickClocks(); }
     this.stopWatch();
     refreshStats();
@@ -1045,7 +1156,7 @@ async function loadFriends() {
   if (!(await On.ensureJoined())) return null;
   try {
     const r = await On.friendsList();
-    if (r && r.ok) { fcache = r; remember(r.friends); remember(r.incoming); remember(r.outgoing); setBadge(r.incoming.length); }
+    if (r && r.ok) { fcache = r; remember(r.friends); remember(r.incoming); remember(r.outgoing); reqCount = r.incoming.length; setBadge(reqCount + [...unread.values()].reduce((a, b) => a + b, 0)); }
     return r;
   } catch (e) { return null; }
 }
@@ -1061,7 +1172,7 @@ async function renderFriends() {
   $('fOutCard').classList.toggle('hidden', !r.outgoing.length);
   put($('fOut'), r.outgoing.map(p => playerRow(p, 'sent')).join(''));
   $('fCount').textContent = r.friends.length ? `${r.friends.length}` : '';
-  put(list, r.friends.length ? r.friends.map(p => playerRow(p, 'friends', `<button type="button" class="ib sm" data-act="remove" data-id="${p.id}" aria-label="Remove friend"><svg><use href="#i-x"/></svg></button>`)).join('')
+  put(list, r.friends.length ? r.friends.map(p => playerRow(p, 'friends', chatBtn(p.id) + `<button type="button" class="ib sm" data-act="remove" data-id="${p.id}" aria-label="Remove friend"><svg><use href="#i-x"/></svg></button>`)).join('')
     : '<li class="msg">No friends yet. Search for your friend\'s name above and tap "Add friend".</li>');
   if ($('fsIn').value.trim()) doSearch();
 }
@@ -1084,6 +1195,7 @@ async function friendAction(act, id) {
   const p = known.get(id) || { id, name: 'Player' };
   if (act === 'profile') { openProfile(id); return; }
   if (act === 'challenge') { openChallenge(p); return; }
+  if (act === 'chat') { openDM(p); return; }
   if (act === 'remove') { confirmBox('Remove friend?', `Remove ${p.name} from your friends?`, 'Remove', async () => { await On.friend(id, 'remove').catch(() => {}); renderFriends(); }); return; }
   if (!(await On.ensureJoined())) { toast("Can't reach the internet right now."); return; }
   try {
@@ -1114,7 +1226,7 @@ async function openProfile(id) {
       <span class="muted small">${p.online ? '<span style="color:#7fdc6a">● Online now</span>' : 'Offline'}</span></div>
     <div class="pstats"><div><b>${p.rating}</b><small>Rating</small></div><div><b>${p.puzzle_rating}</b><small>Puzzles</small></div><div><b>${p.games}</b><small>Games</small></div>
       <div><b>${p.wins}</b><small>Wins</small></div><div><b>${p.losses}</b><small>Losses</small></div><div><b>${p.draws}</b><small>Draws</small></div></div>
-    <div class="prof"><div class="arow">${relButtons(p, rel)}</div>${rel === 'friends' ? `<button type="button" class="btn ghost sm" data-act="remove" data-id="${id}">Remove friend</button>` : ''}</div>`);
+    <div class="prof"><div class="arow">${relButtons(p, rel)}${rel === 'friends' && S.chat ? `<button type="button" class="btn sm" data-act="chat" data-id="${id}"><svg><use href="#i-chat"/></svg>Chat</button>` : ''}</div>${rel === 'friends' ? `<button type="button" class="btn ghost sm" data-act="remove" data-id="${id}">Remove friend</button>` : ''}</div>`);
 }
 
 function openChallenge(f) {
@@ -1125,6 +1237,28 @@ function openChallenge(f) {
 }
 
 /* friend requests and challenges arrive here */
+let unread = new Map(), lastDm = -1, openDMId = null, reqCount = 0;
+const chatBtn = id => {
+  if (!S.chat) return '';
+  const n = unread.get(id) || 0;
+  return `<button type="button" class="ib sm cbtn" data-act="chat" data-id="${id}" aria-label="Chat"><svg><use href="#i-chat"/></svg>${n ? `<span class="nbadge">${n > 9 ? '9+' : n}</span>` : ''}</button>`;
+};
+
+function openDM(f) {
+  if (!On.net.me) return;
+  openModal(`<div class="dhead">${avOf(f)}<div><b>${esc(f.name)}${f.verified ? VB : ''}</b><small class="${f.online ? 'on' : ''}">${f.online ? 'Online now' : 'Friend'}</small></div></div>
+    <div class="cmsgs"></div><div class="cquick"></div>
+    <form class="cform"><input type="text" maxlength="200" placeholder="Message ${esc(f.name)}…" autocomplete="off" enterkeyhint="send"><button type="submit" class="ib" aria-label="Send"><svg><use href="#i-send"/></svg></button></form>`,
+    () => { v.stop(); openDMId = null; });
+  $('mbox').classList.add('dm');
+  const v = new ChatView($('mbox'));
+  openDMId = f.id;
+  unread.delete(f.id);
+  v.start({ key: 'dm' + f.id, me: On.net.me.id, names: { [f.id]: f.name }, fetch: after => On.dmGet(f.id, after), post: body => On.chatSend(null, f.id, body),
+    every: 2500, alive: () => openDMId === f.id, empty: `Say hi to ${f.name}!`, onNew: () => SFX.tick() });
+  if (window.innerWidth > 760) setTimeout(() => $('mbox').querySelector('.cform input')?.focus(), 60);
+}
+
 function setBadge(n) {
   document.querySelectorAll('[data-badge]').forEach(el => { el.textContent = n > 9 ? '9+' : n; el.classList.toggle('hidden', !n); });
 }
@@ -1137,9 +1271,19 @@ async function helloLoop() {
       const r = await On.hello();
       if (r && r.ok) {
         if (stats.verified !== !!r.verified) { stats.verified = !!r.verified; updateMe(); }
-        setBadge(r.requests.length);
+        reqCount = r.requests.length;
+        const un = S.chat ? (r.unread || []) : [];
+        const before = unread;
+        unread = new Map(un.filter(u => u.id !== openDMId).map(u => [u.id, u.n]));
+        setBadge(reqCount + [...unread.values()].reduce((a, b) => a + b, 0));
+        for (const u of un) {
+          remember([{ id: u.id, name: u.name }]);
+          if (u.id !== openDMId && lastDm >= 0 && u.last > lastDm) { SFX.tick(); notify(`💬 ${u.name}: ${u.body}`, () => openDM(known.get(u.id) || { id: u.id, name: u.name })); }
+        }
+        lastDm = Math.max(lastDm, 0, ...un.map(u => u.last));
+        if ([...unread].join() !== [...before].join() && $('v-friends').classList.contains('on')) renderFriends();
         if (r.requests.length !== lastReq) {
-          if (lastReq >= 0 && r.requests.length > lastReq) { SFX.right(); toast(`${r.requests[r.requests.length - 1].name} wants to be your friend!`, 2400); }
+          if (lastReq >= 0 && r.requests.length > lastReq) { SFX.right(); notify(`👋 ${r.requests[r.requests.length - 1].name} wants to be your friend!`, () => { location.hash = '#friends'; }); }
           lastReq = r.requests.length;
         }
         if ($('v-friends').classList.contains('on')) renderFriends();
@@ -1168,13 +1312,14 @@ function showChallenge(c) {
 function renderSettings() {
   $('themes').innerHTML = Object.entries(THEMES).map(([k, [l, d]]) => `<button type="button" data-th="${k}" class="${S.theme === k ? 'on' : ''}" aria-label="${k} board"><i style="background:${l}"></i><i style="background:${d}"></i><i style="background:${d}"></i><i style="background:${l}"></i></button>`).join('');
   $('themes').querySelectorAll('[data-th]').forEach(b => b.onclick = () => { S.theme = b.dataset.th; save(); applyTheme(); renderSettings(); SFX.click(); });
-  $('optSound').checked = S.sound; $('optDots').checked = S.dots; $('optCoords').checked = S.coords; $('optQueen').checked = S.queen;
+  $('optSound').checked = S.sound; $('optDots').checked = S.dots; $('optCoords').checked = S.coords; $('optQueen').checked = S.queen; $('optChat').checked = S.chat;
   updateMe();
 }
 $('optSound').onchange = e => { S.sound = e.target.checked; setSound(S.sound); save(); SFX.click(); };
 $('optDots').onchange = e => { S.dots = e.target.checked; board.showDots = S.dots; save(); };
 $('optCoords').onchange = e => { S.coords = e.target.checked; board.setCoords(S.coords); save(); };
 $('optQueen').onchange = e => { S.queen = e.target.checked; save(); };
+$('optChat').onchange = e => { S.chat = e.target.checked; save(); if (!S.chat) { gameChat.stop(); unread.clear(); setBadge(reqCount); } else if (NET.row) NET.startChat(NET.row); };
 
 /* ================= daily puzzle card ================= */
 async function refreshDaily() {
@@ -1224,8 +1369,8 @@ function route() {
   bubble(null); board.setHint([]);
   closeModalIfResult();
   switch (h) {
-    case 'online': show('game'); markNav('online'); NET.setup('online'); break;
-    case 'friend': show('game'); markNav('friends'); NET.setup('friend'); break;
+    case 'online': show('game'); markNav('online'); NET.setup('online'); NET.showChat(); break;
+    case 'friend': show('game'); markNav('friends'); NET.setup('friend'); NET.showChat(); break;
     case 'friends': show('friends'); markNav('friends'); renderFriends(); break;
     case 'computer': show('game'); markNav('computer');
       if (CPU.line && !CPU.over && CPU.bot) { G = CPU; flipped = false; orient(); goLive(false); CPU.panel(); if (!CPU.thinking && CPU.line.chess.turn() !== CPU.my) CPU.botMove(); }
