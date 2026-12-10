@@ -712,26 +712,22 @@ const NET = {
     try { mv = this.line.play({ from, to, promotion }); } catch (e) { showPosition(false); return; }
     view = this.line.ply;
     moveSound(mv, this.line.chess.inCheck());
-    const ply = this.row.ply;
-    this.pending = { ply, uci: uciOf(mv) };
+    const ply = this.row.ply, gid = this.row.id, uci = uciOf(mv);
+    this.pending = { ply, uci };
     showPosition(true);
-    try {
-      const r = await On.sendMove(this.row.id, ply, uciOf(mv));
-      if (!r || !r.ok) {
-        if (r && r.error === 'illegal') toast('That move is not allowed.');
-        else if (r && r.error === 'flag') toast('Out of time!');
-        this.pending = null;
-        this.watch?.refresh();
-        const row = await On.getGame(this.row.id); this.line = new Line(); this.apply(row, false); showPosition(false);
-        return;
-      }
-      this.pending = null;
-      this.watch?.refresh();
-    } catch (e) {
-      this.pending = null;
-      toast('Connection problem. Trying again…');
-      try { const row = await On.getGame(this.row.id); this.line = new Line(); this.apply(row, false); } catch (err) {}
+    // send the move; if the internet hiccups, try again (the server never saves a move twice)
+    let r = null;
+    for (let tryNo = 0; tryNo < 3 && !r; tryNo++) {
+      if (tryNo) await sleep(800);
+      try { r = await On.sendMove(gid, ply, uci); } catch (e) { r = null; }
     }
+    this.pending = null;
+    if (r && (r.ok || r.error === 'stale')) { this.watch?.refresh(); return; }
+    if (!r) toast("Couldn't send your move. Please try it again.", 2400);
+    else if (r.error === 'illegal') toast('That move is not allowed.');
+    else if (r.error === 'flag') toast('Out of time!');
+    else if (r.error === 'over') toast('This game is over.');
+    try { const row = await On.getGame(gid); if (row && this.row && row.id === this.row.id) { this.line = new Line(); this.apply(row, false); showPosition(false); } } catch (e) {}
   },
 
   finished(quiet) {
