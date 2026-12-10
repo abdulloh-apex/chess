@@ -406,6 +406,8 @@ revoke all on function public.cc_check_flag(bigint) from public, anon, authentic
 revoke all on function public.cc_start(bigint, bigint) from public, anon, authenticated;
 revoke all on function public.cc_apply(bigint, uuid, bigint, integer, text, text, text, text) from public, anon, authenticated;
 grant execute on function public.cc_apply(bigint, uuid, bigint, integer, text, text, text, text) to service_role;
+-- the chess-move Edge Function reads games with the service role
+grant select on public.cc_games to service_role;
 grant execute on function public.cc_now() to anon, authenticated;
 grant execute on function public.cc_seek(bigint, uuid, text) to anon, authenticated;
 grant execute on function public.cc_cancel(bigint, uuid) to anon, authenticated;
