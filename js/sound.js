@@ -61,6 +61,7 @@ export const SFX = {
 
 // pick the right sound for a chess.js move object
 export function moveSound(mv, inCheck) {
+  if (mv && mv.edit) return SFX.right();
   if (inCheck) return SFX.check();
   if (mv.flags && (mv.flags.includes('k') || mv.flags.includes('q'))) return SFX.castle();
   if (mv.captured) return SFX.capture();

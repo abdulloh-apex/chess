@@ -59,6 +59,7 @@ const board = new Board($('board'), {
   onMove: (f, t, p) => G && G.userMove(f, t, p),
   onIllegal: () => SFX.illegal(),
   autoQueen: () => S.queen,
+  adminClick: sq => adminClick(sq),
 });
 board.showDots = S.dots;
 board.setCoords(S.coords);
@@ -72,7 +73,17 @@ let flipped = false;
 class Line {
   constructor(fen = START) { this.chess = new Chess(fen); this.fens = [fen]; this.moves = []; }
   play(m) { const mv = this.chess.move(m); this.moves.push(mv); this.fens.push(this.chess.fen()); return mv; }
-  undo() { this.chess.undo(); this.moves.pop(); this.fens.pop(); }
+  // an admin change: the board jumps to a new position
+  edit(fen) { this.chess.load(fen); this.moves.push({ edit: true, san: '👑', from: null, to: null, color: null }); this.fens.push(this.chess.fen()); }
+  undo() {
+    const last = this.moves.pop(); this.fens.pop();
+    if (last && last.edit) this.rebuild(); else this.chess.undo();
+  }
+  rebuild() {
+    const c = new Chess(this.fens[0]);
+    this.moves.forEach((m, i) => { if (m.edit) c.load(this.fens[i + 1]); else c.move(m.san); });
+    this.chess = c;
+  }
   get ply() { return this.moves.length; }
 }
 
@@ -90,10 +101,12 @@ function showPosition(animate = true) {
   view = Math.max(0, Math.min(view, L.ply));
   const fen = L.fens[view];
   const mv = L.moves[view - 1];
-  board.setPosition(fen, { animate, lastMove: mv ? [mv.from, mv.to] : (G.preLast || null), check: kingSq(fen) });
+  board.setPosition(fen, { animate, lastMove: mv && !mv.edit ? [mv.from, mv.to] : (mv ? null : (G.preLast || null)), check: kingSq(fen) });
   board.setMovable(G.canMove() ? G.my : null);
   renderMoves();
   renderBars();
+  renderAdmin();
+  adminAuto();
 }
 
 function goLive(animate = true) { if (G && G.line) { view = G.line.ply; showPosition(animate); } }
@@ -103,13 +116,18 @@ function renderMoves() {
   const L = G && G.line, ol = $('mlist');
   if (!L || !G.showMoves) { $('movesBox').classList.add('hidden'); return; }
   $('movesBox').classList.remove('hidden');
-  const startN = Number(L.fens[0].split(' ')[5]) || 1, blackFirst = L.fens[0].split(' ')[1] === 'b';
-  let html = '', i = 0, n = startN;
-  if (blackFirst && L.moves.length) { html += `<li><span class="n">${n}.</span><span class="m">…</span><span class="m${view === 1 ? ' cur' : ''}" data-i="1">${esc(L.moves[0].san)}</span></li>`; i = 1; n++; }
-  for (; i < L.moves.length; i += 2, n++) {
-    const a = L.moves[i], b = L.moves[i + 1];
-    html += `<li><span class="n">${n}.</span><span class="m${view === i + 1 ? ' cur' : ''}" data-i="${i + 1}">${esc(a.san)}</span>${b ? `<span class="m${view === i + 2 ? ' cur' : ''}" data-i="${i + 2}">${esc(b.san)}</span>` : ''}</li>`;
-  }
+  let html = '', row = null;
+  const flush = () => { if (row) { html += `<li><span class="n">${row.n}.</span>${row.w}${row.b}</li>`; row = null; } };
+  const cell = i => `<span class="m${view === i ? ' cur' : ''}" data-i="${i}">${esc(L.moves[i - 1].san)}</span>`;
+  L.moves.forEach((m, k) => {
+    const i = k + 1;
+    if (m.edit) { flush(); html += `<li class="ed"><span class="m${view === i ? ' cur' : ''}" data-i="${i}">👑 Admin changed the board</span></li>`; return; }
+    const f = L.fens[k].split(' '), num = f[5] || '1';
+    if (f[1] === 'w') { flush(); row = { n: num, w: cell(i), b: '' }; }
+    else if (row && row.n === num && !row.b) row.b = cell(i);
+    else { flush(); row = { n: num, w: '<span class="m">…</span>', b: cell(i) }; }
+  });
+  flush();
   ol.innerHTML = html;
   const cur = ol.querySelector('.cur');
   if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -176,8 +194,9 @@ function renderBars() {
 function setPanel(title, icon, body, actions) {
   $('phead').innerHTML = `<svg><use href="#i-${icon}"/></svg><span>${esc(title)}</span>`;
   $('pbody').innerHTML = body || '';
-  $('pact').innerHTML = actions || '';
+  $('pact').innerHTML = (actions || '') + adminButton();
   $('chatBox').classList.add('hidden');
+  renderAdmin();
 }
 
 let toastT = 0;
@@ -228,7 +247,7 @@ function showResult(r) {
 const REASON = {
   checkmate: 'by checkmate', resign: 'by resignation', timeout: 'on time', abandon: 'because the other player left',
   stalemate: 'by stalemate', repetition: 'by repetition', fifty: 'by the 50-move rule', material: 'by not enough pieces to win',
-  agreement: 'by agreement', aborted: 'Game aborted',
+  agreement: 'by agreement', aborted: 'Game aborted', admin: 'by admin power 👑',
 };
 
 
@@ -316,6 +335,179 @@ function notify(text, onClick) {
   clearTimeout(noteT); noteT = setTimeout(() => n.classList.add('hidden'), 4500);
 }
 
+
+/* ---------------- admin (only for the admin account; the server checks too) ---------------- */
+const ADM = { on: false, sq: null, color: 'w', busy: false, auto: false, best: null, thinking: null };
+const PNAME = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' };
+const isAdmin = () => !!stats.admin;
+function adminOK() {
+  return isAdmin() && G && G.line && ((G === CPU && !CPU.over && !!CPU.bot) || (G === NET && !!NET.row && NET.row.status === 'active'));
+}
+function adminButton() {
+  if (!adminOK()) return '';
+  return `<button type="button" class="btn sm gold wide${ADM.on ? ' on' : ''}" id="admBtn">👑 ${ADM.on ? 'Close admin tools' : 'Admin tools'}</button>`;
+}
+function adminClick(sq) {
+  if (!ADM.on || !adminOK()) return false;
+  if (!live()) goLive(false);
+  ADM.sq = ADM.sq === sq ? null : sq;
+  SFX.click();
+  renderAdmin();
+  return true;
+}
+function renderAdmin() {
+  const box = $('adminBox');
+  if (!ADM.on || !adminOK()) { box.classList.add('hidden'); board.setAdminSq(null); return; }
+  box.classList.remove('hidden');
+  const c = G.line.chess, sq = ADM.sq, p = sq ? c.get(sq) : null, me = G.my, them = me === 'w' ? 'b' : 'w';
+  const pcs = (act, color, cur) => `<div class="apcs">${['q', 'r', 'b', 'n', 'p'].map(t => `<button type="button" data-adm="${act}" data-t="${t}" class="${t === cur ? 'on' : ''}" style="background-image:url(${pieceSrc(color, t)})" aria-label="${PNAME[t]}"></button>`).join('')}</div>`;
+  let h = `<div class="ahead"><b>👑 Admin tools</b><button type="button" class="ib sm" data-adm="close" aria-label="Close"><svg><use href="#i-x"/></svg></button></div>`;
+  const fenNow = G.line.chess.fen();
+  const best = ADM.best && ADM.best.fen === fenNow ? ADM.best : null;
+  h += `<div class="abest"><div class="arow"><button type="button" class="btn sm green" data-adm="best">💡 Best move</button>
+    <button type="button" class="btn sm${ADM.auto ? ' gold on' : ''}" data-adm="auto">${ADM.auto ? '✓ Auto: on' : 'Auto: off'}</button></div>
+    <div class="bestline">${ADM.thinking === fenNow ? 'Thinking…' : best ? `Best: <b>${esc(best.text)}</b>` : G.line.chess.turn() === me ? 'Tap "Best move" to see the strongest move.' : 'Wait for your turn.'}</div></div>`;
+  if (!sq) h += '<p class="muted small">Tap any piece (yours or theirs) or an empty square.</p>';
+  else if (p) {
+    h += `<div class="asel">${sq.toUpperCase()} · ${p.color === 'w' ? 'White' : 'Black'} ${PNAME[p.type]}</div>`;
+    if (p.type === 'k') h += '<p class="muted small">Kings can\'t be changed or deleted.</p>';
+    else h += `<div class="label">Change to</div>${pcs('to', p.color, p.type)}
+      <div class="arow"><button type="button" class="btn sm" data-adm="swap">Switch color</button><button type="button" class="btn sm red" data-adm="del">Delete</button></div>`;
+  } else {
+    h += `<div class="asel">${sq.toUpperCase()} · empty square</div><div class="label">Add a piece</div>
+      <div class="acolor"><button type="button" data-adm="col" data-c="w" class="${ADM.color === 'w' ? 'on' : ''}">White</button><button type="button" data-adm="col" data-c="b" class="${ADM.color === 'b' ? 'on' : ''}">Black</button></div>${pcs('add', ADM.color, null)}`;
+  }
+  h += `<div class="label">Quick</div><div class="aquick">
+    <button type="button" class="btn sm" data-adm="wipe">Delete all ${them === 'w' ? 'white' : 'black'} pieces</button>
+    <button type="button" class="btn sm" data-adm="queens">My pawns → queens</button>
+    ${G === NET && NET.clocks ? '<button type="button" class="btn sm" data-adm="time">+1 minute for me</button>' : ''}
+    ${G === CPU ? '<button type="button" class="btn sm" data-adm="win">Win now</button>' : ''}</div>`;
+  if (G === NET && NET.row.rated) h += '<p class="muted small">Using admin tools makes this game unrated.</p>';
+  else if (G === NET) h += '<p class="muted small">Your opponent will see when you change the board.</p>';
+  if (box.innerHTML !== h) box.innerHTML = h;
+  board.setAdminSq(sq);
+}
+$('pact').addEventListener('click', e => {
+  if (!e.target.closest('#admBtn')) return;
+  ADM.on = !ADM.on; ADM.sq = null; SFX.click();
+  const b = $('admBtn'); if (b) { b.classList.toggle('on', ADM.on); b.textContent = `👑 ${ADM.on ? 'Close admin tools' : 'Admin tools'}`; }
+  if (!ADM.on) showPosition(false); else renderAdmin();
+});
+
+// the board as an 8x8 grid (row 0 = rank 8), and back to a FEN
+const gridOf = c => c.board().map(row => row.map(p => (p ? { type: p.type, color: p.color } : null)));
+const cellOf = (grid, sq) => [8 - Number(sq[1]), 'abcdefgh'.indexOf(sq[0])];
+function fenOf(grid, oldFen) {
+  const rows = grid.map(row => {
+    let out = '', n = 0;
+    for (const p of row) { if (!p) { n++; continue; } if (n) { out += n; n = 0; } out += p.color === 'w' ? p.type.toUpperCase() : p.type; }
+    return out + (n || '');
+  });
+  const f = oldFen.split(' ');
+  const has = (sq, color, type) => { const [r, c] = cellOf(grid, sq); const p = grid[r][c]; return !!p && p.color === color && p.type === type; };
+  let cs = '';
+  if (f[2].includes('K') && has('e1', 'w', 'k') && has('h1', 'w', 'r')) cs += 'K';
+  if (f[2].includes('Q') && has('e1', 'w', 'k') && has('a1', 'w', 'r')) cs += 'Q';
+  if (f[2].includes('k') && has('e8', 'b', 'k') && has('h8', 'b', 'r')) cs += 'k';
+  if (f[2].includes('q') && has('e8', 'b', 'k') && has('a8', 'b', 'r')) cs += 'q';
+  return `${rows.join('/')} ${f[1]} ${cs || '-'} - 0 ${f[5] || 1}`;
+}
+// same rules as the server: one king each, no pawns on the first/last row, the other king not in check
+function adminCheck(fen) {
+  const parts = fen.split(' '), rows = parts[0].split('/');
+  if (/[pP]/.test(rows[0]) || /[pP]/.test(rows[7])) return "Pawns can't stand on the first or last row.";
+  const other = [...parts]; other[1] = parts[1] === 'w' ? 'b' : 'w';
+  try { new Chess(fen); if (new Chess(other.join(' ')).inCheck()) return "That puts the other king in check while it's not their turn. Try it on their turn!"; }
+  catch (e) { return "That position isn't allowed."; }
+  return null;
+}
+
+async function adminAction(act, d) {
+  if (!adminOK() || ADM.busy) return;
+  if (act === 'close') { ADM.on = false; ADM.sq = null; showPosition(false); setActionsAgain(); return; }
+  if (act === 'col') { ADM.color = d.c; renderAdmin(); return; }
+  if (act === 'best') { adminBest(true); return; }
+  if (act === 'auto') { ADM.auto = !ADM.auto; SFX.click(); renderAdmin(); if (ADM.auto) adminBest(false); return; }
+  if (act === 'win') { confirmBox('Win now?', `End the game and win against ${CPU.bot.name}?`, 'Win', () => CPU.end(CPU.my === 'w' ? '1-0' : '0-1', 'admin')); return; }
+  if (act === 'time') {
+    ADM.busy = true;
+    try { const r = await On.adminTime(NET.row.id, 60000); if (r && r.ok) { toast('👑 +1 minute!'); NET.watch?.refresh(); } else toast("Couldn't add time."); }
+    catch (e) { toast("Couldn't add time."); }
+    ADM.busy = false; return;
+  }
+  if (!live()) goLive(false);
+  const c = G.line.chess, grid = gridOf(c), me = G.my, them = me === 'w' ? 'b' : 'w';
+  const sq = ADM.sq;
+  if (act === 'to' || act === 'swap' || act === 'del' || act === 'add') {
+    if (!sq) return;
+    const [r, f] = cellOf(grid, sq), p = grid[r][f];
+    if (act === 'add') { if (p) return; grid[r][f] = { type: d.t, color: ADM.color }; }
+    else {
+      if (!p || p.type === 'k') return;
+      if (act === 'to') grid[r][f] = { type: d.t, color: p.color };
+      if (act === 'swap') grid[r][f] = { type: p.type, color: p.color === 'w' ? 'b' : 'w' };
+      if (act === 'del') grid[r][f] = null;
+    }
+  } else if (act === 'wipe') {
+    for (const row of grid) for (let i = 0; i < 8; i++) if (row[i] && row[i].color === them && row[i].type !== 'k') row[i] = null;
+  } else if (act === 'queens') {
+    let n = 0;
+    for (const row of grid) for (let i = 0; i < 8; i++) if (row[i] && row[i].color === me && row[i].type === 'p') { row[i] = { type: 'q', color: me }; n++; }
+    if (!n) { toast('You have no pawns left.'); return; }
+  } else return;
+  const fen = fenOf(grid, c.fen());
+  const bad = adminCheck(fen);
+  if (bad) { toast(bad, 2600); SFX.illegal(); return; }
+  if (G === CPU) { CPU.adminEdit(fen); return; }
+  if (G === NET) {
+    if (NET.pending) return;
+    ADM.busy = true;
+    try {
+      const r = await On.sendEdit(NET.row.id, NET.row.ply, fen);
+      if (r && r.ok) { SFX.right(); NET.watch?.refresh(); }
+      else toast(r && r.error === 'stale' ? 'The board just changed. Try again!' : r && r.error === 'badpos' ? "That position isn't allowed." : r && r.error === 'notadmin' ? 'Admin only!' : "Couldn't change the board.", 2200);
+    } catch (e) { toast("Couldn't change the board."); }
+    ADM.busy = false;
+  }
+}
+function setActionsAgain() { if (G === CPU && !CPU.over && CPU.bot) CPU.panel(); else if (G === NET && NET.row) NET.render(); }
+
+// 💡 best move (Stockfish at full strength)
+async function adminBest(asked) {
+  if (!adminOK() || !live()) return;
+  const c = G.line.chess, fen = c.fen();
+  if (c.turn() !== G.my) { if (asked) toast('Wait for your turn!'); return; }
+  if (ADM.best && ADM.best.fen === fen) { showBest(); return; }
+  if (ADM.thinking === fen) return;
+  if (G === NET && NET.row && !NET.row.assist) On.adminAssist(NET.row.id).then(() => NET.watch?.refresh()).catch(() => {});
+  ADM.thinking = fen; renderAdmin();
+  let r = null;
+  try { r = await engine.analyse(fen, { skill: 20, movetime: 900 }); } catch (e) {}
+  if (ADM.thinking === fen) ADM.thinking = null;
+  if (!r || !r.best) { renderAdmin(); return; }
+  const u = r.best, test = new Chess(fen);
+  let san = u;
+  try { san = test.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san; } catch (e) {}
+  const p = c.get(u.slice(0, 2));
+  ADM.best = { fen, uci: u, text: `${san}  (${p ? PNAME[p.type] : ''} ${u.slice(0, 2)} → ${u.slice(2, 4)})` };
+  showBest();
+}
+function showBest() {
+  if (!G || !G.line) return;
+  const b = ADM.best;
+  if (b && adminOK() && live() && b.fen === G.line.chess.fen()) board.setHint([b.uci.slice(0, 2), b.uci.slice(2, 4)]);
+  renderAdmin();
+}
+// with Auto on, show the best move every time it is your turn
+function adminAuto() {
+  if (!ADM.auto || !adminOK() || !live()) return;
+  const c = G.line.chess;
+  if (c.turn() !== G.my) return;
+  if (ADM.best && ADM.best.fen === c.fen()) { board.setHint([ADM.best.uci.slice(0, 2), ADM.best.uci.slice(2, 4)]); return; }
+  setTimeout(() => adminBest(false), 50);
+}
+$('adminBox').addEventListener('click', e => { const b = e.target.closest('[data-adm]'); if (b) adminAction(b.dataset.adm, b.dataset); });
+
 /* ================= PLAY THE COMPUTER ================= */
 const CPU = {
   my: 'w', line: null, players: null, showMoves: true, clocks: false, over: true, thinking: false, bot: null, token: 0,
@@ -361,7 +553,7 @@ const CPU = {
     this.my = S.botColor === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : S.botColor;
     const op = this.my === 'w' ? 'b' : 'w';
     this.players = { [this.my]: meAsPlayer(), [op]: { name: b.name, rating: b.rating, avStyle: botAv(b) } };
-    this.line = new Line();
+    this.line = new Line(); ADM.sq = null;
     this.over = false; this.thinking = false; this.token++;
     this.showMoves = true; view = 0; flipped = false; orient();
     this.panel();
@@ -442,7 +634,7 @@ const CPU = {
     board.setMovable(null); board.setHint([]);
     const win = result === '1-0' ? 'w' : result === '0-1' ? 'b' : null;
     const youWon = win === this.my;
-    if (youWon && !S.beaten.includes(this.bot.id)) { S.beaten.push(this.bot.id); save(); }
+    if (youWon && reason !== 'admin' && !S.beaten.includes(this.bot.id)) { S.beaten.push(this.bot.id); save(); }
     if (youWon) SFX.win(); else SFX.end();
     bubble(win ? (youWon ? this.bot.lose : this.bot.win) : 'A draw! Good game.', 4000);
     this.panel();
@@ -451,6 +643,16 @@ const CPU = {
     if (youWon && next) buttons.push([`Play ${next.name}`, () => { S.botId = next.id; save(); this.start(); }, true]);
     else buttons.push(['New bot', () => this.setup()]);
     setTimeout(() => showResult({ title: win ? (youWon ? 'You won!' : `${this.bot.name} won`) : 'Draw', sub: REASON[reason] || '', win, buttons }), 700);
+  },
+
+  // admin changed the board
+  adminEdit(fen) {
+    this.token++; this.thinking = false;
+    this.line.edit(fen);
+    view = this.line.ply;
+    SFX.right();
+    showPosition(true);
+    if (!this.checkEnd() && this.line.chess.turn() !== this.my) this.botMove();
   },
 
   undo() {
@@ -660,7 +862,7 @@ const NET = {
     let row = null;
     try { row = await On.getGame(id); } catch (e) {}
     if (!row) { toast('Could not load the game.'); return; }
-    this.row = null; this.line = new Line(); this.showMoves = true; this.clocks = true; flipped = false;
+    this.row = null; this.line = new Line(); this.showMoves = true; this.clocks = true; flipped = false; ADM.sq = null;
     this.my = row.white === On.net.me.id ? 'w' : 'b';
     this.mode = row.rated ? 'online' : 'friend';
     this.ended = 0;
@@ -694,28 +896,36 @@ const NET = {
   apply(row, first) {
     if (!row) return;
     const prev = this.row;
-    if (prev && row.ply < prev.ply && row.status === prev.status) return; // old news
+    const nEdits = r => (r && Array.isArray(r.edits) ? r.edits.length : 0);
+    if (prev && row.status === prev.status && (row.ply < prev.ply || (row.ply === prev.ply && nEdits(row) < nEdits(prev)))) return; // old news
     if (this.pending && row.status === 'active' && row.ply <= this.pending.ply && !first) { this.row = row; if (G === this) this.render(); return; }
     this.row = row;
     const p = c => ({ name: row[c + '_name'] || '?', rating: row.rated ? row[c + '_rating'] : null, verified: row[c + '_verified'] });
     this.players = { w: p('white'), b: p('black') };
-    // replay the server's moves
+    // rebuild the game from the server: moves plus admin changes
+    const prevLen = this.line ? this.line.ply : 0;
+    const L = new Line();
     const ms = row.moves ? row.moves.split(' ') : [];
-    const mine = this.line.moves.map(uciOf);
-    let same = this.line.ply <= ms.length;
-    for (let i = 0; same && i < this.line.ply; i++) if (mine[i] !== ms[i]) same = false;
-    if (!same || first) { this.line = new Line(); }
-    const wasLive = view >= this.line.ply - (this.pending ? 1 : 0) || first;
-    let last = null;
-    for (let i = this.line.ply; i < ms.length; i++) {
+    const edits = Array.isArray(row.edits) ? row.edits : [];
+    let e = 0;
+    const ed = n => { while (e < edits.length && edits[e].ply === n) { try { L.edit(edits[e].fen); } catch (err) {} e++; } };
+    ed(0);
+    for (let i = 0; i < ms.length; i++) {
       const u = ms[i];
-      try { last = this.line.play({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (e) { break; }
+      try { L.play({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); } catch (err) { break; }
+      ed(i + 1);
     }
+    const wasLive = first || view >= prevLen;
+    const last = !first && L.ply > prevLen ? L.moves[L.ply - 1] : null;
+    const newEdit = !first && prev && nEdits(row) > nEdits(prev);
+    this.line = L;
     if (this.pending && row.ply > this.pending.ply) this.pending = null;
     if (G === this) {
       if (first) { orient(); }
       if (wasLive) view = this.line.ply;
-      if (last && !first && last.color !== this.my) moveSound(last, this.line.chess.inCheck());
+      if (last && (last.edit || last.color !== this.my)) moveSound(last, this.line.chess.inCheck());
+      if (newEdit) toast('👑 Admin changed the board', 1800);
+      if (!first && prev && !prev.assist && row.assist) toast('👑 Admin turned on best-move help', 2200);
       showPosition(!first);
       this.render();
     }
@@ -762,6 +972,7 @@ const NET = {
     } else if (r.draw_offer === this.my) {
       body += '<div class="status info">You offered a draw</div>';
     }
+    if (r.assist) body += '<div class="status info">👑 Admin best-move help is on. This game is not rated.</div>';
     if (r.ply < 2) {
       const who = r.ply === 0 ? 'White' : 'Black';
       body += `<div class="status info">${who} has 30 seconds to make the first move</div>`;
@@ -1022,7 +1233,7 @@ const PZ = {
 };
 
 /* ================= me, ratings, leaderboard ================= */
-const stats = { rating: 800, puzzle_rating: null, games: 0, verified: false };
+const stats = { rating: 800, puzzle_rating: null, games: 0, verified: false, admin: false };
 const myPuzzleRating = () => stats.puzzle_rating ?? S.plocal;
 function meAsPlayer() {
   const m = On.net.me;
@@ -1271,6 +1482,7 @@ async function helloLoop() {
       const r = await On.hello();
       if (r && r.ok) {
         if (stats.verified !== !!r.verified) { stats.verified = !!r.verified; updateMe(); }
+        if (stats.admin !== !!r.admin) { stats.admin = !!r.admin; if (G && $('v-game').classList.contains('on')) setActionsAgain(); }
         reqCount = r.requests.length;
         const un = S.chat ? (r.unread || []) : [];
         const before = unread;
