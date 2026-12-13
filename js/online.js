@@ -208,3 +208,4 @@ export function sendEdit(game, ply, fen) {
 }
 export const adminTime = (game, ms) => rpc('cc_admin_time', { ...auth(), p_game: game, p_ms: ms });
 export const adminAssist = game => rpc('cc_admin_assist', { ...auth(), p_game: game });
+export const botResult = (rating, score, plies) => rpc('cc_bot_result', { ...auth(), p_bot_rating: rating, p_score: score, p_plies: plies });

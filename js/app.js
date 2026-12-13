@@ -341,7 +341,7 @@ const ADM = { on: false, sq: null, color: 'w', busy: false, auto: false, best: n
 const PNAME = { k: 'King', q: 'Queen', r: 'Rook', b: 'Bishop', n: 'Knight', p: 'Pawn' };
 const isAdmin = () => !!stats.admin;
 function adminOK() {
-  return isAdmin() && G && G.line && ((G === CPU && !CPU.over && !!CPU.bot) || (G === NET && !!NET.row && NET.row.status === 'active'));
+  return isAdmin() && G && G.line && ((G === CPU && !CPU.over && !!CPU.bot) || (G === GHOST && !GHOST.over) || (G === NET && !!NET.row && NET.row.status === 'active'));
 }
 function adminButton() {
   if (!adminOK()) return '';
@@ -458,7 +458,7 @@ async function adminAction(act, d) {
   const fen = fenOf(grid, c.fen());
   const bad = adminCheck(fen);
   if (bad) { toast(bad, 2600); SFX.illegal(); return; }
-  if (G === CPU) { CPU.adminEdit(fen); return; }
+  if (G === CPU || G === GHOST) { G.adminEdit(fen); return; }
   if (G === NET) {
     if (NET.pending) return;
     ADM.busy = true;
@@ -470,7 +470,7 @@ async function adminAction(act, d) {
     ADM.busy = false;
   }
 }
-function setActionsAgain() { if (G === CPU && !CPU.over && CPU.bot) CPU.panel(); else if (G === NET && NET.row) NET.render(); }
+function setActionsAgain() { if (G === CPU && !CPU.over && CPU.bot) CPU.panel(); else if (G === GHOST) GHOST.render(); else if (G === NET && NET.row) NET.render(); }
 
 // 💡 best move (Stockfish at full strength)
 async function adminBest(asked) {
@@ -479,6 +479,7 @@ async function adminBest(asked) {
   if (c.turn() !== G.my) { if (asked) toast('Wait for your turn!'); return; }
   if (ADM.best && ADM.best.fen === fen) { showBest(); return; }
   if (ADM.thinking === fen) return;
+  if (G === GHOST) GHOST.adminUsed = true;
   if (G === NET && NET.row && !NET.row.assist) On.adminAssist(NET.row.id).then(() => NET.watch?.refresh()).catch(() => {});
   ADM.thinking = fen; renderAdmin();
   let r = null;
@@ -742,7 +743,7 @@ const NET = {
   async startSeek() {
     SFX.unlock();
     if (!(await this.ready())) return;
-    this.seeking = true; this.seekStart = Date.now();
+    this.seeking = true; this.seekStart = Date.now(); this.ghostAfter = 7000 + Math.random() * 7000;
     this.renderSeeking();
     this.seekLoop();
   },
@@ -767,6 +768,7 @@ const NET = {
       if (!this.seeking) { On.cancelSeek(); return; }
       if (r && r.ok && r.status === 'active') { this.seeking = false; this.open(r.game); return; }
       if (r && r.error === 'auth') { await On.syncMe(); }
+      if (G === this && Date.now() - this.seekStart > this.ghostAfter) { this.seeking = false; await On.cancelSeek(); GHOST.start(S.tc); return; }
     } catch (e) {}
     this.seekTimer = setTimeout(() => this.seekLoop(), 2500);
   },
@@ -1065,6 +1067,152 @@ const NET = {
     const title = r.reason === 'aborted' ? 'Game aborted' : win ? (youWon ? 'You won!' : `${this.players[win].name} won`) : 'Draw';
     showResult({ title, sub: r.reason === 'aborted' ? 'No one loses rating' : (REASON[r.reason] || ''), win, diff,
       buttons: [['New game', () => { this.row = null; this.stopWatch(); this.setup(this.mode); if (this.mode === 'online') this.startSeek(); }, true], ['Home', () => { this.row = null; this.stopWatch(); location.hash = '#home'; }]] });
+  },
+};
+
+
+/* ================= backup opponents: when nobody is online, you get a computer player ================= */
+const GNAMES = ['Liam_K', 'Maya R', 'Noah07', 'ChessKing22', 'Zoe_plays', 'Ethan P', 'Sofia M', 'KnightRider', 'Aiden', 'pawnstorm', 'Ava_B', 'Mason J',
+  'Leo', 'Emma W', 'Oliver_T', 'Isla', 'TheRookie', 'Jayden', 'Mia B', 'blitzboy', 'Elijah', 'Chloe', 'Daniel S', 'Ari', 'Grace', 'Ryan T', 'Kai', 'Nora',
+  'Lucas7', 'Ella', 'Sam_R', 'Lily', 'Max', 'Jack_H', 'Ruby', 'Theo', 'Aria', 'Finn', 'Zara', 'Omar', 'Yusuf', 'Amir', 'Lena', 'Ivan_P', 'Mateo', 'Luca',
+  'Nina', 'Hugo', 'Emir', 'Ali_K', 'Sara', 'Dylan', 'Owen', 'Caleb', 'Ben', 'Jonah', 'Eli_M', 'Ruben', 'Felix', 'Tom_B', 'Adam', 'Sami', 'Dani',
+  'Rook_Master', 'queenbee', 'checkmate_kid', 'e4_e5', 'FastFingers', 'Bishop99', 'Castle_Jr', 'mr_pawn', 'KnightOwl', 'Gambit', 'Endgame', 'Ilya',
+  'Mustafa', 'Hana', 'Kenji', 'Diego', 'Arjun', 'Priya', 'Chen', 'Lukas', 'Mila', 'Jonas', 'Leila', 'Tariq', 'Vera', 'Pablo', 'Anya'];
+const ghostLevel = r => r >= 1350 ? { elo: Math.min(3000, r) }
+  : { random: Math.max(0.04, Math.min(0.55, (1250 - r) / 1800)), skill: r < 600 ? 0 : r < 1000 ? 2 : 5, depth: r < 600 ? 1 : r < 1000 ? 3 : 6 };
+
+const GHOST = {
+  my: 'w', line: null, players: null, showMoves: true, clocks: true, over: true, thinking: false, token: 0, ms: null, since: 0, bot: null, timer: 0,
+  canMove() { return !this.over && !this.thinking && live() && this.line.chess.turn() === this.my; },
+
+  start(tc) {
+    const [a, b] = tc.split('+');
+    this.tc = tc; this.base = Number(a) * 60000; this.inc = Number(b || 0) * 1000;
+    const r = Math.max(100, Math.round(stats.rating + Math.random() * 200 - 100));
+    this.bot = { name: GNAMES[Math.floor(Math.random() * GNAMES.length)], rating: r };
+    this.my = Math.random() < 0.5 ? 'w' : 'b';
+    const op = this.my === 'w' ? 'b' : 'w';
+    this.players = { [this.my]: meAsPlayer(), [op]: { name: this.bot.name, rating: r } };
+    this.line = new Line(); this.over = false; this.thinking = false; this.token++; this.adminUsed = false; ADM.sq = null;
+    this.ms = { w: this.base, b: this.base }; this.since = Date.now();
+    G = this; view = 0; flipped = false; orient(); showPosition(false); this.render(); SFX.start();
+    engine.start().then(() => engine.newGame()).catch(() => {});
+    clearInterval(this.timer); this.timer = setInterval(() => this.tickClocks(), 100);
+    if (this.my === 'b') this.botMove();
+  },
+
+  left(c) {
+    const running = !this.over && this.line.ply >= 2 && this.line.chess.turn() === c;
+    return this.ms[c] - (running ? Date.now() - this.since : 0);
+  },
+  clock(mover) {
+    const now = Date.now();
+    if (this.line.ply - 1 >= 2) this.ms[mover] += this.inc - (now - this.since);
+    this.since = now;
+  },
+
+  render() {
+    if (G !== this) return;
+    if (this.over) { setPanel(tcLabel(this.tc), 'bolt', '<div class="status">Game over</div>', `<div class="arow"><button type="button" class="btn green" id="ghNew">New game</button><button type="button" class="btn" id="ghHome">Home</button></div>`);
+      $('ghNew').onclick = () => { NET.setup('online'); NET.startSeek(); }; $('ghHome').onclick = () => { location.hash = '#home'; }; return; }
+    const ply = this.line.ply;
+    setPanel(tcLabel(this.tc), 'bolt', ply < 2 ? `<div class="status info">${ply === 0 ? 'White' : 'Black'} has 30 seconds to make the first move</div>` : '',
+      `<div class="arow">${ply < 2 ? '<button type="button" class="btn sm" id="ghAbort"><svg><use href="#i-x"/></svg>Abort</button>'
+        : '<button type="button" class="btn sm" id="ghDraw"><svg><use href="#i-half"/></svg>Draw</button>'}
+        <button type="button" class="btn sm" id="ghRes"${ply < 2 ? ' disabled' : ''}><svg><use href="#i-flag"/></svg>Resign</button></div>`);
+    if ($('ghAbort')) $('ghAbort').onclick = () => this.end(null, 'aborted');
+    if ($('ghDraw')) $('ghDraw').onclick = () => this.offerDraw();
+    $('ghRes').onclick = () => confirmBox('Resign?', 'Give up this game?', 'Resign', () => this.end(this.my === 'w' ? '0-1' : '1-0', 'resign'));
+    this.tickClocks();
+  },
+
+  tickClocks() {
+    if (this.over) return;
+    const turn = this.line.chess.turn();
+    if (G === this) {
+      const bottom = board.orientation;
+      for (const [id, c] of [['pBot', bottom], ['pTop', bottom === 'w' ? 'b' : 'w']]) {
+        const el = $(id).querySelector('.clock'), ms = this.left(c);
+        el.textContent = fmtClock(ms);
+        el.classList.toggle('run', this.line.ply >= 2 && c === turn);
+        el.classList.toggle('mine', c === this.my);
+        el.classList.toggle('low', ms < 20000);
+      }
+    }
+    if (this.line.ply < 2 && Date.now() - this.since > 30000) { this.end(null, 'aborted'); return; }
+    if (this.left(turn) <= 0) this.end(turn === 'w' ? '0-1' : '1-0', 'timeout');
+  },
+
+  userMove(from, to, promotion) {
+    if (!this.canMove()) return;
+    const mover = this.line.chess.turn();
+    let mv;
+    try { mv = this.line.play({ from, to, promotion }); } catch (e) { showPosition(false); return; }
+    this.clock(mover);
+    view = this.line.ply; moveSound(mv, this.line.chess.inCheck());
+    showPosition(true); this.render();
+    if (!this.checkEnd()) this.botMove();
+  },
+
+  async botMove() {
+    const tk = this.token; this.thinking = true;
+    const c = this.line.chess, fen = c.fen(), legal = c.moves({ verbose: true }), lvl = ghostLevel(this.bot.rating), ply = this.line.ply;
+    let think = ply < 8 ? 400 + Math.random() * 900 : 700 + Math.random() * (this.base >= 300000 ? 4500 : this.base >= 180000 ? 2600 : 1000);
+    think = Math.min(think, Math.max(150, this.left(c.turn()) / 25));
+    const t0 = Date.now();
+    let uci = null, cp = null;
+    if (lvl.random && Math.random() < lvl.random) uci = uciOf(legal[Math.floor(Math.random() * legal.length)]);
+    else {
+      try {
+        const r = await engine.analyse(fen, lvl.elo ? { elo: lvl.elo, movetime: Math.min(700, think) } : { skill: lvl.skill, depth: lvl.depth });
+        uci = r.best; cp = r.lines[0] && r.lines[0].cp !== undefined ? r.lines[0].cp : null;
+      } catch (e) {}
+      if (!uci) uci = uciOf(legal[Math.floor(Math.random() * legal.length)]);
+    }
+    const wait = think - (Date.now() - t0);
+    if (wait > 0) await sleep(wait);
+    if (tk !== this.token || this.over) { this.thinking = false; return; }
+    if (cp !== null && cp < -700 && ply > 30 && Math.random() < 0.25) { this.thinking = false; this.end(this.my === 'w' ? '1-0' : '0-1', 'resign'); return; }
+    const mover = c.turn();
+    const mv = this.line.play({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    this.clock(mover); this.thinking = false;
+    if (G === this) {
+      if (view === this.line.ply - 1) { view = this.line.ply; moveSound(mv, this.line.chess.inCheck()); }
+      showPosition(true); this.render();
+    }
+    this.checkEnd();
+  },
+
+  adminEdit(fen) {
+    this.adminUsed = true; this.token++; this.thinking = false;
+    this.line.edit(fen); view = this.line.ply; SFX.right(); showPosition(true);
+    if (!this.checkEnd() && this.line.chess.turn() !== this.my) this.botMove();
+  },
+
+  offerDraw() {
+    const c = this.line.chess, mat = captured(c.fen()).mat;
+    if (this.line.ply > 40 && Math.abs(mat) <= 1 && Math.random() < 0.6) { this.end('1/2-1/2', 'agreement'); return; }
+    toast(`${this.bot.name} said no to a draw`);
+  },
+
+  checkEnd() { return CPU.checkEnd.call(this); },
+
+  async end(result, reason) {
+    if (this.over) return;
+    this.over = true; this.token++; engine.stop(); clearInterval(this.timer);
+    if (G === this) board.setMovable(null);
+    const win = result === '1-0' ? 'w' : result === '0-1' ? 'b' : null, youWon = win === this.my;
+    let diff = null;
+    if (reason !== 'aborted' && !this.adminUsed) {
+      try { const r = await On.botResult(this.bot.rating, win ? (youWon ? 1 : 0) : 0.5, this.line.ply); if (r && r.ok && r.diff !== null && r.diff !== undefined) diff = r.diff; } catch (e) {}
+    }
+    refreshStats();
+    if (G !== this) return;
+    this.render();
+    if (youWon) SFX.win(); else SFX.end();
+    const title = reason === 'aborted' ? 'Game aborted' : win ? (youWon ? 'You won!' : `${this.bot.name} won`) : 'Draw';
+    showResult({ title, sub: reason === 'aborted' ? 'No one loses rating' : (REASON[reason] || ''), win, diff,
+      buttons: [['New game', () => { NET.setup('online'); NET.startSeek(); }, true], ['Home', () => { location.hash = '#home'; }]] });
   },
 };
 
@@ -1581,7 +1729,9 @@ function route() {
   bubble(null); board.setHint([]);
   closeModalIfResult();
   switch (h) {
-    case 'online': show('game'); markNav('online'); NET.setup('online'); NET.showChat(); break;
+    case 'online': show('game'); markNav('online');
+      if (GHOST.line && !GHOST.over) { G = GHOST; flipped = false; orient(); goLive(false); GHOST.render(); } else NET.setup('online');
+      NET.showChat(); break;
     case 'friend': show('game'); markNav('friends'); NET.setup('friend'); NET.showChat(); break;
     case 'friends': show('friends'); markNav('friends'); renderFriends(); break;
     case 'computer': show('game'); markNav('computer');
@@ -1607,6 +1757,10 @@ async function refreshHome() {
     $('resumeTxt').textContent = `Your game vs ${NET.players[opp].name} is still going!`;
     box.classList.remove('hidden');
     $('resumeBtn').onclick = () => { location.hash = NET.mode === 'friend' ? '#friend' : '#online'; };
+  } else if (GHOST.line && !GHOST.over) {
+    $('resumeTxt').textContent = `Your game vs ${GHOST.bot.name} is still going!`;
+    box.classList.remove('hidden');
+    $('resumeBtn').onclick = () => { location.hash = '#online'; };
   } else if (CPU.line && !CPU.over && CPU.bot) {
     $('resumeTxt').textContent = `Your game vs ${CPU.bot.name} is waiting for you.`;
     box.classList.remove('hidden');
