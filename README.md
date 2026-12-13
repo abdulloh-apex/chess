@@ -12,6 +12,7 @@ Play online at **https://abdulloh-apex.github.io/chess/**
 - **Ratings:** everyone starts at 800. Online games change your rating, just like on big chess sites.
 - **Friends:** search for a player by name, send a friend request, and challenge your friends to a game. They get a pop-up and can say Play or No thanks. You can see who is online.
 - **Chat:** chat with the other player during online games (with quick messages like "Good luck!"), and private chat with friends. Rude words, links, phone numbers, emails and social media names are blocked. You can mute the other player, or turn chat off in Settings.
+- **Admin tools (only Abdulloh):** change any piece into another piece, switch its color, delete it, add new pieces, delete all the other side's pieces, turn your pawns into queens, +1 minute, win now (bots), and 💡 best move (with Auto). The server checks that only the admin can do this. In online games, admin tools make the game unrated and the other player is told.
 - **Play with a link:** make a link, send it, and the game starts when your friend opens it. Friend games don't change your rating.
 - **Checkmark:** only Abdulloh has the blue checkmark in Crown Chess (the `cc_badges` table).
 - **Play Computer:** 7 bots, from Pip (250) to Crown Master (3000), with hints and undo. Beat a bot to earn its crown.
@@ -29,7 +30,7 @@ Play online at **https://abdulloh-apex.github.io/chess/**
 - `vendor/stockfish/` is the Stockfish chess engine (lite, single-threaded WASM) for the bots and hints.
 - `data/puzzles.json` holds the puzzles. Each one was found and checked with Stockfish.
 - Online play uses the same Supabase project as Powder Rush and Crown Racers:
-  - `supabase/chess.sql`, `supabase/friends.sql` and `supabase/chat.sql` make the tables and functions (already run on the project).
+  - `supabase/chess.sql`, `supabase/friends.sql`, `supabase/chat.sql` and `supabase/admin.sql` make the tables and functions (already run on the project).
   - `supabase/functions/chess-move` is an Edge Function that checks every online move is legal before saving it.
 
 ## Made by

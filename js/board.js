@@ -31,6 +31,7 @@ export class Board {
     this.lastMove = null;
     this.checkSq = null;
     this.hintSqs = [];
+    this.adminSq = null;
     this.showDots = true;
     this.showCoords = true;
     this.animMs = 170;
@@ -151,6 +152,7 @@ export class Board {
 
   setMovable(color) { this.movable = color; if (!color) this.deselect(); this.paint(); }
   setHint(sqs) { this.hintSqs = sqs || []; this.paint(); }
+  setAdminSq(sq) { if (this.adminSq !== sq) { this.adminSq = sq; this.paint(); } }
   clearMarks() { if (this.marks.size) { this.marks.clear(); this.paint(); } }
 
   paint() {
@@ -162,6 +164,7 @@ export class Board {
       d.classList.toggle('chk', this.checkSq === sq);
       d.classList.toggle('mark', this.marks.has(sq));
       d.classList.toggle('hint', this.hintSqs.includes(sq));
+      d.classList.toggle('adm', this.adminSq === sq);
       const has = dotSet.has(sq);
       d.classList.toggle('dot', has && !this.pieces.has(sq));
       d.classList.toggle('cap', has && this.pieces.has(sq));
@@ -184,6 +187,7 @@ export class Board {
     if (!this.promoEl.classList.contains('hidden')) return;
     const sq = this.sqFromPoint(e.clientX, e.clientY);
     if (!sq) return;
+    if (e.button === 0 && this.opts.adminClick && this.opts.adminClick(sq)) { e.preventDefault(); return; }
     if (e.button === 2) { // right click: mark a square red
       if (this.marks.has(sq)) this.marks.delete(sq); else this.marks.add(sq);
       this.paint(); return;

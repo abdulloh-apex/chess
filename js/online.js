@@ -171,7 +171,7 @@ export function watchGame(id, onRow) {
   const poll = async () => {
     if (stopped) return;
     try { deliver(await getGame(id)); } catch (e) {}
-    timer = setTimeout(poll, live ? 6000 : 2000);
+    timer = setTimeout(poll, live ? 4000 : 2000);
   };
   const c = client();
   if (c) {
@@ -198,3 +198,13 @@ export const decline = g => rpc('cc_decline', { ...auth(), p_game: g });
 export const chatSend = (game, to, body) => rpc('cc_chat_send', { ...auth(), p_game: game || null, p_to: to || null, p_body: body });
 export const chatGet = (game, after) => rpc('cc_chat_get', { ...auth(), p_game: game, p_after: after || 0 });
 export const dmGet = (friend, after) => rpc('cc_dm_get', { ...auth(), p_friend: friend, p_after: after || 0 });
+
+/* ---------- admin (the server checks you are the admin) ---------- */
+export function sendEdit(game, ply, fen) {
+  return call(LB.url + '/functions/v1/chess-move', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: net.me.id, token: net.me.token, game, ply, edit: fen }),
+  }, 15000);
+}
+export const adminTime = (game, ms) => rpc('cc_admin_time', { ...auth(), p_game: game, p_ms: ms });
+export const adminAssist = game => rpc('cc_admin_assist', { ...auth(), p_game: game });
