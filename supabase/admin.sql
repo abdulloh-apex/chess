@@ -92,3 +92,7 @@ begin
   return json_build_object('ok', true);
 end $$;
 grant execute on function public.cc_admin_assist(bigint, uuid, bigint) to anon, authenticated;
+
+-- rating for games against backup opponents (used when nobody else is online)
+alter table public.cc_stats add column if not exists bot_at timestamptz;
+-- cc_bot_result(p_id, p_token, p_bot_rating, p_score, p_plies): see migration "crown_chess_backup_opponents"
