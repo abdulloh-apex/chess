@@ -1927,18 +1927,23 @@ async function loadOwner() {
   if (!r || !r.ok) { $('oList').innerHTML = '<tr><td colspan="8">Could not load players.</td></tr>'; return; }
   const m = r.summary;
   $('oSum').innerHTML = [['Players', m.players], ['Online now', m.online], ['Active today', m.today], ['Playing now', m.playing], ['Games', m.games], ['Games today', m.games_today], ['Banned', m.banned]]
-    .map(([k, v]) => `<div><b>${Number(v).toLocaleString()}</b><small>${k}</small></div>`).join('');
+    .map(([k, v]) => `<div${k === 'Banned' ? ' data-banned style="cursor:pointer"' : ''}><b>${Number(v).toLocaleString()}</b><small>${k}${k === 'Banned' ? ' · show' : ''}</small></div>`).join('');
   oRows = r.players;
   $('oList').innerHTML = oRows.map(p => {
     const st = { a: p.avatar, c: p.name_color, t: p.title };
     return `<tr class="${p.ban ? 'ban' : ''}" data-op="${p.id}"><td><span class="pl">${avHTML(p.name, st)}${p.online ? '<i class="odot2"></i>' : ''}${nameHTML(p.name, st)}</span>${p.ban ? `<div class="bannote">⛔ ${esc(banText(p.ban))}</div>` : ''}</td>
       <td>${flag(p.country)}</td><td>${p.rating}</td><td>${p.wins} / ${p.losses} / ${p.draws}</td><td>${p.puzzles_solved}/${p.puzzles} · ${p.puzzle_rating}</td>
-      <td>🪙 ${Number(p.coins).toLocaleString()}</td><td>${p.online ? 'Online' : ago(p.seen_at)}</td><td><button type="button" class="btn sm" data-op="${p.id}">Open</button></td></tr>`;
+      <td>🪙 ${Number(p.coins).toLocaleString()}</td><td>${p.online ? 'Online' : ago(p.seen_at)}</td><td>${p.ban ? `<button type="button" class="btn sm green" data-unban="${p.id}">Unban</button> ` : ''}<button type="button" class="btn sm" data-op="${p.id}">Open</button></td></tr>`;
   }).join('') || '<tr><td colspan="8">No players found.</td></tr>';
 }
 $('oSearch').addEventListener('input', () => { clearTimeout(oT); oT = setTimeout(loadOwner, 300); });
 $('oSort').addEventListener('change', loadOwner);
-$('oList').addEventListener('click', e => { const tr = e.target.closest('[data-op]'); if (tr) openOwnerPlayer(Number(tr.dataset.op)); });
+$('oSum').addEventListener('click', e => { if (e.target.closest('[data-banned]')) { $('oSort').value = 'banned'; loadOwner(); } });
+$('oList').addEventListener('click', async e => {
+  const u = e.target.closest('[data-unban]');
+  if (u) { u.disabled = true; const r = await On.unban(Number(u.dataset.unban)).catch(() => null); toast(r && r.ok ? '✅ Unbanned' : "Couldn't unban."); loadOwner(); return; }
+  const tr = e.target.closest('[data-op]'); if (tr) openOwnerPlayer(Number(tr.dataset.op));
+});
 
 function openOwnerPlayer(id) {
   const p = oRows.find(x => x.id === id); if (!p) return;
