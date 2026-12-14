@@ -26,8 +26,12 @@ const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catc
 const THEMES = {
   green: ['#ebecd0', '#739552'], brown: ['#f0d9b5', '#b58863'], blue: ['#dee3e6', '#8ca2ad'],
   purple: ['#efe6fa', '#8877b7'], coral: ['#f6e7d8', '#d08a6c'], night: ['#c9ccd1', '#59616e'],
+  ice: ['#eaf6fb', '#7fb5d1'], candy: ['#ffe3f1', '#f17fb4'], ocean: ['#d7f0f2', '#2f8a99'], lava: ['#f4d9c4', '#b8442f'], royal: ['#f5e9c8', '#b08a2e'],
 };
+const FREE_THEMES = ['green', 'brown', 'blue'];
+const themeOK = k => FREE_THEMES.includes(k) || W.owned.has('b_' + k);
 function applyTheme() {
+  document.body.dataset.pcs = S.pieces && W.owned.has('p_' + S.pieces) ? S.pieces : '';
   const [l, d] = THEMES[S.theme] || THEMES.green;
   document.documentElement.style.setProperty('--lt', l);
   document.documentElement.style.setProperty('--dk', d);
@@ -180,9 +184,11 @@ function renderBars() {
   for (const [id, c] of [['pBot', bottom], ['pTop', top]]) {
     const el = $(id), p = G.players[c] || { name: '?' };
     const av = el.querySelector('.av');
+    const st = p.style || {};
     av.setAttribute('style', p.avStyle || '');
-    av.textContent = p.avStyle ? '' : (p.name || '?').trim().charAt(0).toUpperCase();
-    el.querySelector('.pn b').innerHTML = esc(p.name) + (p.verified ? VB : '') + (p.rating ? `<i class="rt">(${esc(p.rating)})</i>` : '');
+    av.className = 'av' + (!p.avStyle && st.a && AV[st.a] ? ' emo' : '');
+    av.textContent = p.avStyle ? '' : (st.a && AV[st.a]) || (p.name || '?').trim().charAt(0).toUpperCase();
+    el.querySelector('.pn b').innerHTML = nameHTML(p.name, st) + (p.verified ? VB : '') + (p.rating ? `<i class="rt">(${esc(p.rating)})</i>` : '') + titleHTML(st);
     const other = c === 'w' ? 'b' : 'w';
     const lead = c === 'w' ? cap.mat : -cap.mat;
     el.querySelector('.cap').innerHTML = cap.out[c].map(t => `<img src="${pieceSrc(other, t)}" alt="">`).join('') + (lead > 0 ? `<em>+${lead}</em>` : '');
@@ -234,8 +240,10 @@ function confirmBox(title, text, yes, onYes) {
 // result popup. r: { title, sub, win:'w'|'b'|null, my, diff, buttons:[[label, fn, green]] }
 function showResult(r) {
   const p = G.players;
-  const pv = c => `<div class="p${r.win === c ? ' win' : ''}"><span class="av" style="${p[c].avStyle || ''}">${p[c].avStyle ? '' : esc((p[c].name || '?').charAt(0).toUpperCase())}</span>${esc(p[c].name)}</div>`;
-  const diff = r.diff === null || r.diff === undefined ? '' : `<div class="diff ${r.diff >= 0 ? 'df up' : 'df dn'}">${r.diff >= 0 ? '+' : ''}${r.diff} rating</div>`;
+  const pv = c => `<div class="p${r.win === c ? ' win' : ''}">${p[c].avStyle ? `<span class="av" style="${p[c].avStyle}"></span>` : avHTML(p[c].name, p[c].style)}${nameHTML(p[c].name, p[c].style)}</div>`;
+  const diff = (r.diff === null || r.diff === undefined ? '' : `<div class="diff ${r.diff >= 0 ? 'df up' : 'df dn'}">${r.diff >= 0 ? '+' : ''}${r.diff} rating</div>`)
+    + (r.coins ? `<div class="coinsgot">+${r.coins} 🪙</div>` : '');
+  if (r.win && r.win === (G && G.my)) playEffect();
   openModal(`<div class="res-top"><svg class="crn"><use href="#i-crown"/></svg><h2>${esc(r.title)}</h2><p>${esc(r.sub)}</p></div>
     <div class="res-vs">${pv('w')}<em>vs</em>${pv('b')}</div>${diff}
     <div class="arow">${r.buttons.map((b, i) => `<button type="button" class="btn${b[2] ? ' green' : ''}" data-b="${i}">${esc(b[0])}</button>`).join('')}</div>
@@ -266,12 +274,13 @@ class ChatView {
     this.form.addEventListener('submit', e => { e.preventDefault(); this.send(this.input.value); });
     const q = root.querySelector('.cquick');
     if (q) {
-      q.innerHTML = QUICK.map(t => `<button type="button">${esc(t)}</button>`).join('');
+      this.quick = q;
       q.addEventListener('click', e => { const b = e.target.closest('button'); if (b) this.send(b.textContent, true); });
     }
   }
   // o: { key, me, names, fetch(after), post(body), every, alive(), empty, onNew(n) }
   start(o) {
+    if (this.quick) this.quick.innerHTML = QUICK.concat(...SHOP.filter(i => i.slot === 'chat' && W.owned.has(i.id)).map(i => i.msgs)).map(t => `<button type="button">${esc(t)}</button>`).join('');
     if (this.key === o.key) { this.o = o; return; }
     this.stop(); this.o = o; this.key = o.key; this.last = 0; this.muted = false;
     this.box.innerHTML = `<div class="cempty">${esc(o.empty || 'No messages yet. Say hi!')}</div>`;
@@ -643,7 +652,10 @@ const CPU = {
     const buttons = [['Rematch', () => this.start(), !youWon]];
     if (youWon && next) buttons.push([`Play ${next.name}`, () => { S.botId = next.id; save(); this.start(); }, true]);
     else buttons.push(['New bot', () => this.setup()]);
-    setTimeout(() => showResult({ title: win ? (youWon ? 'You won!' : `${this.bot.name} won`) : 'Draw', sub: REASON[reason] || '', win, buttons }), 700);
+    const score = win ? (youWon ? 1 : 0) : 0.5, plies = this.line.ply, bot = this.bot.id;
+    const coinsP = reason === 'admin' || score === 0 || !On.net.me ? Promise.resolve(0)
+      : On.coinsCpu(bot, score, plies).then(r => { if (r && r.ok) { W.coins = r.coins; showCoins(); return r.gained; } return 0; }).catch(() => 0);
+    Promise.all([coinsP, sleep(700)]).then(([coins]) => showResult({ title: win ? (youWon ? 'You won!' : `${this.bot.name} won`) : 'Draw', sub: REASON[reason] || '', win, coins, buttons }));
   },
 
   // admin changed the board
@@ -902,7 +914,7 @@ const NET = {
     if (prev && row.status === prev.status && (row.ply < prev.ply || (row.ply === prev.ply && nEdits(row) < nEdits(prev)))) return; // old news
     if (this.pending && row.status === 'active' && row.ply <= this.pending.ply && !first) { this.row = row; if (G === this) this.render(); return; }
     this.row = row;
-    const p = c => ({ name: row[c + '_name'] || '?', rating: row.rated ? row[c + '_rating'] : null, verified: row[c + '_verified'] });
+    const p = c => ({ name: row[c + '_name'] || '?', rating: row.rated ? row[c + '_rating'] : null, verified: row[c + '_verified'], style: row[c + '_style'] || {} });
     this.players = { w: p('white'), b: p('black') };
     // rebuild the game from the server: moves plus admin changes
     const prevLen = this.line ? this.line.ply : 0;
@@ -1065,7 +1077,8 @@ const NET = {
     if (youWon) SFX.win(); else SFX.end();
     const diff = this.my === 'w' ? r.white_diff : r.black_diff;
     const title = r.reason === 'aborted' ? 'Game aborted' : win ? (youWon ? 'You won!' : `${this.players[win].name} won`) : 'Draw';
-    showResult({ title, sub: r.reason === 'aborted' ? 'No one loses rating' : (REASON[r.reason] || ''), win, diff,
+    const coins = r.reason === 'aborted' || !r.result || r.ply < 2 ? 0 : youWon ? (r.code ? 6 : 10) : !win ? (r.code ? 3 : 4) : 0;
+    showResult({ title, sub: r.reason === 'aborted' ? 'No one loses rating' : (REASON[r.reason] || ''), win, diff, coins,
       buttons: [['New game', () => { this.row = null; this.stopWatch(); this.setup(this.mode); if (this.mode === 'online') this.startSeek(); }, true], ['Home', () => { this.row = null; this.stopWatch(); location.hash = '#home'; }]] });
   },
 };
@@ -1092,7 +1105,9 @@ const GHOST = {
     this.bot = { name: GNAMES[Math.floor(Math.random() * GNAMES.length)], rating: r };
     this.my = Math.random() < 0.5 ? 'w' : 'b';
     const op = this.my === 'w' ? 'b' : 'w';
-    this.players = { [this.my]: meAsPlayer(), [op]: { name: this.bot.name, rating: r } };
+    const avs = Object.keys(AV), cols = ['c_red', 'c_blue', 'c_green', 'c_purple', 'c_gold'];
+    const st = { a: Math.random() < 0.45 ? avs[Math.floor(Math.random() * avs.length)] : null, c: Math.random() < 0.2 ? cols[Math.floor(Math.random() * cols.length)] : null };
+    this.players = { [this.my]: meAsPlayer(), [op]: { name: this.bot.name, rating: r, style: st } };
     this.line = new Line(); this.over = false; this.thinking = false; this.token++; this.adminUsed = false; ADM.sq = null;
     this.ms = { w: this.base, b: this.base }; this.since = Date.now();
     G = this; view = 0; flipped = false; orient(); showPosition(false); this.render(); SFX.start();
@@ -1211,7 +1226,8 @@ const GHOST = {
     this.render();
     if (youWon) SFX.win(); else SFX.end();
     const title = reason === 'aborted' ? 'Game aborted' : win ? (youWon ? 'You won!' : `${this.bot.name} won`) : 'Draw';
-    showResult({ title, sub: reason === 'aborted' ? 'No one loses rating' : (REASON[reason] || ''), win, diff,
+    const coins = diff === null ? 0 : youWon ? 10 : !win ? 4 : 0;
+    showResult({ title, sub: reason === 'aborted' ? 'No one loses rating' : (REASON[reason] || ''), win, diff, coins,
       buttons: [['New game', () => { NET.setup('online'); NET.startSeek(); }, true], ['Home', () => { location.hash = '#home'; }]] });
   },
 };
@@ -1357,7 +1373,7 @@ const PZ = {
     save();
     if (On.net.me) {
       On.puzzleResult(p.id, p.rating, solved).then(r => {
-        if (r && r.ok) { stats.puzzle_rating = r.rating; S.plocal = r.rating; save(); updateMe(); if (G === this) { this.players[this.my].rating = r.rating; renderBars(); this.render(); } }
+        if (r && r.ok) { stats.puzzle_rating = r.rating; S.plocal = r.rating; save(); if (solved) { W.coins++; showCoins(); toast('+1 🪙', 900); } updateMe(); if (G === this) { this.players[this.my].rating = r.rating; renderBars(); this.render(); } }
       }).catch(() => {});
     }
     updateMe();
@@ -1385,14 +1401,15 @@ const stats = { rating: 800, puzzle_rating: null, games: 0, verified: false, adm
 const myPuzzleRating = () => stats.puzzle_rating ?? S.plocal;
 function meAsPlayer() {
   const m = On.net.me;
-  return { name: m ? m.name : 'You', rating: stats.rating, verified: stats.verified };
+  return { name: m ? m.name : 'You', rating: stats.rating, verified: stats.verified, style: myStyle() };
 }
 function updateMe() {
   const m = On.net.me;
   const name = m ? m.name : (On.net.joinFailed ? 'Offline' : 'Joining…');
   for (const [a, b] of [['meAv', 'meName'], ['meAv2', 'meName2']]) {
-    $(a).textContent = (m ? m.name : 'P').trim().charAt(0).toUpperCase();
-    $(b).innerHTML = esc(name) + (m && stats.verified ? VB : '');
+    $(a).textContent = (W.avatar && AV[W.avatar]) || (m ? m.name : 'P').trim().charAt(0).toUpperCase();
+    $(a).classList.toggle('emo', !!(W.avatar && AV[W.avatar]));
+    $(b).innerHTML = nameHTML(name, myStyle()) + (m && stats.verified ? VB : '');
   }
   $('meRating').textContent = `Rating ${stats.rating} · Puzzles ${myPuzzleRating()}`;
   $('stRating').textContent = stats.rating;
@@ -1415,6 +1432,7 @@ async function refreshStats() {
   } catch (e) {}
   updateMe();
   refreshRecent();
+  loadWallet();
 }
 
 async function refreshRecent() {
@@ -1472,7 +1490,7 @@ async function loadBoard() {
   if (req !== lbReq) return;
   if (!r || !r.rows) { L.innerHTML = `<li class="msg">${On.NAME_MSG.net}</li>`; return; }
   const me = On.net.me;
-  L.innerHTML = r.rows.length ? r.rows.map(x => `<li class="${me && x.id === me.id ? 'me' : ''}" data-pid="${x.id}"><span class="rk">${x.rank}</span><span class="nm">${esc(x.name)}${x.verified ? VB : ''}</span><span class="vl">${Number(x.value).toLocaleString()}</span></li>`).join('')
+  L.innerHTML = r.rows.length ? r.rows.map(x => `<li class="${me && x.id === me.id ? 'me' : ''}" data-pid="${x.id}"><span class="rk">${x.rank}</span>${avHTML(x.name, x.style)}<span class="nm">${nameHTML(x.name, x.style)}${x.verified ? VB : ''}${titleHTML(x.style)}</span><span class="vl">${lbTab === 'coins' ? '🪙 ' : ''}${Number(x.value).toLocaleString()}</span></li>`).join('')
     : `<li class="msg">Nobody is here yet. ${tab === 'puzzles' ? 'Solve a puzzle' : tab === 'wins' ? 'Win an online game' : 'Play an online game'} to be the first!</li>`;
   if (me && r.me && r.me.rank) M.textContent = `You are #${r.me.rank} out of ${Number(r.total).toLocaleString()}`;
   const mine = L.querySelector('.me'); if (mine) mine.scrollIntoView({ block: 'nearest' });
@@ -1581,7 +1599,7 @@ async function openProfile(id) {
   if (!p || !p.ok) { toast(On.NAME_MSG.net); return; }
   remember([{ id, name: p.name, verified: p.verified, rating: p.rating, online: p.online }]);
   const rel = relationOf(id);
-  openModal(`<div class="prof">${avOf(p)}<h2>${esc(p.name)}${p.verified ? VB : ''}</h2>
+  openModal(`<div class="prof">${avHTML(p.name, p.style)}<h2>${nameHTML(p.name, p.style)}${p.verified ? VB : ''}${titleHTML(p.style)}</h2>
       <span class="muted small">${p.online ? '<span style="color:#7fdc6a">● Online now</span>' : 'Offline'}</span></div>
     <div class="pstats"><div><b>${p.rating}</b><small>Rating</small></div><div><b>${p.puzzle_rating}</b><small>Puzzles</small></div><div><b>${p.games}</b><small>Games</small></div>
       <div><b>${p.wins}</b><small>Wins</small></div><div><b>${p.losses}</b><small>Losses</small></div><div><b>${p.draws}</b><small>Draws</small></div></div>
@@ -1668,9 +1686,138 @@ function showChallenge(c) {
   $('chYes').onclick = () => { closeModal(); NET.joinLink(c.code); };
 }
 
+
+/* ================= coins & shop ================= */
+const W = { coins: 0, owned: new Set(), avatar: null, color: null, title: null, loaded: false };
+const AV = { a_frog: '🐸', a_lion: '🦁', a_tiger: '🐯', a_fox: '🦊', a_panda: '🐼', a_owl: '🦉', a_shark: '🦈', a_wolf: '🐺', a_eagle: '🦅',
+  a_unicorn: '🦄', a_robot: '🤖', a_alien: '👽', a_fire: '🔥', a_dragon: '🐲', a_ninja: '🥷', a_crown: '👑' };
+const TITLES = { t_rookie: 'Rookie', t_tactician: 'Tactician', t_knight: 'Knight', t_speed: 'Speed Demon', t_master: 'Master', t_legend: 'Legend', t_king: 'King of Chess' };
+const COLORS = { c_red: 'Red', c_blue: 'Blue', c_green: 'Green', c_purple: 'Purple', c_pink: 'Pink', c_gold: 'Gold', c_rainbow: 'Rainbow' };
+const SHOP = [
+  ...Object.entries(AV).map(([id, e]) => ({ id, slot: 'avatar', e, name: { a_frog: 'Frog', a_lion: 'Lion', a_tiger: 'Tiger', a_fox: 'Fox', a_panda: 'Panda', a_owl: 'Owl', a_shark: 'Shark', a_wolf: 'Wolf', a_eagle: 'Eagle', a_unicorn: 'Unicorn', a_robot: 'Robot', a_alien: 'Alien', a_fire: 'Fire', a_dragon: 'Dragon', a_ninja: 'Ninja', a_crown: 'Crown' }[id] })),
+  ...Object.entries(COLORS).map(([id, n]) => ({ id, slot: 'color', name: n + ' name' })),
+  ...Object.entries(TITLES).map(([id, n]) => ({ id, slot: 'title', name: n })),
+  ...[['purple', 'Lavender'], ['coral', 'Coral'], ['night', 'Night'], ['ice', 'Ice'], ['candy', 'Candy'], ['ocean', 'Ocean'], ['lava', 'Lava'], ['royal', 'Royal Gold']].map(([th, n]) => ({ id: 'b_' + th, slot: 'board', th, name: n })),
+  ...[['shadow', 'Shadow'], ['ice', 'Ice'], ['gold', 'Golden'], ['neon', 'Neon']].map(([pc, n]) => ({ id: 'p_' + pc, slot: 'pieces', pc, name: n + ' pieces' })),
+  { id: 'e_confetti', slot: 'effect', fx: 'confetti', e: '🎉', name: 'Confetti win' },
+  { id: 'e_crowns', slot: 'effect', fx: 'crowns', e: '👑', name: 'Crown rain win' },
+  { id: 'e_fireworks', slot: 'effect', fx: 'fireworks', e: '🎆', name: 'Fireworks win' },
+  { id: 'ch_fun', slot: 'chat', name: 'Fun chat pack', msgs: ['🔥 On fire!', '😎 Easy!', '😂 LOL', '🤯 Wow!', '🤝 Respect'] },
+  { id: 'ch_pro', slot: 'chat', name: 'Pro chat pack', msgs: ['♟️ Nice trap!', '⏰ Time trouble!', '🧠 Big brain move', '🏆 GG WP'] },
+];
+const PRICES = { a_frog: 40, a_lion: 50, a_tiger: 50, a_fox: 50, a_panda: 60, a_owl: 60, a_shark: 80, a_wolf: 80, a_eagle: 80, a_unicorn: 100, a_robot: 100, a_alien: 120, a_fire: 120, a_dragon: 150, a_ninja: 150, a_crown: 300,
+  c_red: 80, c_blue: 80, c_green: 80, c_purple: 100, c_pink: 100, c_gold: 150, c_rainbow: 400,
+  t_rookie: 30, t_tactician: 100, t_knight: 150, t_speed: 200, t_master: 400, t_legend: 800, t_king: 1500,
+  b_purple: 60, b_coral: 60, b_night: 80, b_ice: 100, b_candy: 120, b_ocean: 120, b_lava: 200, b_royal: 250,
+  p_shadow: 150, p_ice: 150, p_gold: 200, p_neon: 250, e_confetti: 100, e_crowns: 200, e_fireworks: 300, ch_fun: 80, ch_pro: 120 };
+const CATS = [['avatar', 'Avatars'], ['color', 'Name colors'], ['title', 'Titles'], ['board', 'Boards'], ['pieces', 'Pieces'], ['effect', 'Win effects'], ['chat', 'Chat packs']];
+let shopCat = 'avatar';
+
+const myStyle = () => ({ a: W.avatar, c: W.color, t: W.title });
+function nameHTML(name, st) { const c = st && st.c && COLORS[st.c] ? ` nc-${st.c.slice(2)}` : ''; return c ? `<span class="${c.trim()}">${esc(name)}</span>` : esc(name); }
+function titleHTML(st) { return st && st.t && TITLES[st.t] ? `<i class="ttl">${esc(TITLES[st.t])}</i>` : ''; }
+function avHTML(name, st) { const e = st && st.a && AV[st.a]; return `<span class="av${e ? ' emo' : ''}">${e || esc((name || '?').trim().charAt(0).toUpperCase())}</span>`; }
+
+function showCoins() { document.querySelectorAll('[data-coins]').forEach(el => { el.textContent = Number(W.coins).toLocaleString(); }); }
+function setWallet(r) {
+  if (!r || !r.ok) return;
+  W.coins = r.coins; W.owned = new Set(r.owned || []); W.avatar = r.avatar; W.color = r.color; W.title = r.title; W.loaded = true;
+  if (!themeOK(S.theme)) { S.theme = 'green'; save(); }
+  applyTheme(); showCoins(); updateMe();
+}
+async function loadWallet() {
+  if (!On.net.me) return;
+  try { setWallet(await On.wallet()); } catch (e) {}
+}
+
+function isOn(it) {
+  if (it.slot === 'avatar') return W.avatar === it.id;
+  if (it.slot === 'color') return W.color === it.id;
+  if (it.slot === 'title') return W.title === it.id;
+  if (it.slot === 'board') return S.theme === it.th;
+  if (it.slot === 'pieces') return S.pieces === it.pc;
+  if (it.slot === 'effect') return S.effect === it.fx;
+  return W.owned.has(it.id);
+}
+function renderShop() {
+  $('shopTabs').innerHTML = CATS.map(([k, n]) => `<button type="button" data-cat="${k}" class="${k === shopCat ? 'on' : ''}">${n}</button>`).join('');
+  $('shopGrid').innerHTML = SHOP.filter(i => i.slot === shopCat).map(it => {
+    const own = W.owned.has(it.id), on = own && isOn(it), price = PRICES[it.id];
+    let prev = '';
+    if (it.slot === 'avatar') prev = `<span class="av emo">${it.e}</span>`;
+    else if (it.slot === 'color') prev = `<b class="nc-${it.id.slice(2)}" style="font-size:18px">${esc(On.net.me ? On.net.me.name : 'Your name')}</b>`;
+    else if (it.slot === 'title') prev = `<span><b>${esc(On.net.me ? On.net.me.name : 'You')}</b> <i class="ttl" style="font-size:12px">${esc(TITLES[it.id])}</i></span>`;
+    else if (it.slot === 'board') { const [l, d] = THEMES[it.th]; prev = `<span class="mini4"><i style="background:${l}"></i><i style="background:${d}"></i><i style="background:${d}"></i><i style="background:${l}"></i></span>`; }
+    else if (it.slot === 'pieces') prev = `<span class="pcimg ${it.pc}" style="background-image:url(${pieceSrc('w', 'n')})"></span>`;
+    else if (it.slot === 'effect') prev = `<span class="emo">${it.e}</span>`;
+    else if (it.slot === 'chat') prev = `<span class="chatp">${it.msgs.map(esc).join('<br>')}</span>`;
+    const btn = !own ? `<button type="button" class="btn green sm" data-buy="${it.id}">🪙 ${price}</button>`
+      : it.slot === 'chat' ? '<button type="button" class="btn sm owned" disabled>Owned ✓</button>'
+      : on ? `<button type="button" class="btn sm gold on" data-off="${it.id}">Using ✓</button>`
+      : `<button type="button" class="btn sm" data-use="${it.id}">Use</button>`;
+    const tryBtn = it.slot === 'effect' ? `<button type="button" class="btn sm ghost" data-try="${it.fx}">Preview</button>` : '';
+    return `<div class="sitem${on ? ' eq' : ''}"><div class="prev">${prev}</div><b>${esc(it.name)}</b>${btn}${tryBtn}</div>`;
+  }).join('');
+}
+$('shopTabs').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) { shopCat = b.dataset.cat; SFX.click(); renderShop(); } });
+$('shopGrid').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.try) { playEffect(b.dataset.try); return; }
+  const id = b.dataset.buy || b.dataset.use || b.dataset.off, it = SHOP.find(i => i.id === id);
+  if (!it) return;
+  if (!(await On.ensureJoined())) { toast("Can't reach the internet right now."); return; }
+  b.disabled = true;
+  try {
+    if (b.dataset.buy) {
+      if (W.coins < PRICES[id]) { notify(`You need ${PRICES[id] - W.coins} more 🪙. Win games to earn coins!`); b.disabled = false; return; }
+      const r = await On.buy(id);
+      if (r && r.ok) { setWallet(r); SFX.win(); notify(`🎉 You got ${it.name}!`); useItem(it); }
+      else notify(r && r.error === 'poor' ? 'Not enough coins.' : "Couldn't buy that. Try again.");
+    } else if (b.dataset.use) { await useItem(it); SFX.click(); }
+    else if (b.dataset.off) { await useItem(it, true); SFX.click(); }
+  } catch (err) { notify("Couldn't reach the shop. Try again."); }
+  renderShop();
+});
+async function useItem(it, off) {
+  if (it.slot === 'board') { S.theme = off ? 'green' : it.th; save(); applyTheme(); }
+  else if (it.slot === 'pieces') { S.pieces = off ? '' : it.pc; save(); applyTheme(); }
+  else if (it.slot === 'effect') { S.effect = off ? '' : it.fx; save(); }
+  else if (['avatar', 'color', 'title'].includes(it.slot)) { const r = await On.equip(it.slot, off ? null : it.id); setWallet(r); }
+  renderShop();
+}
+
+// win effects
+function playEffect(kind) {
+  kind = kind || (S.effect && W.owned.has('e_' + S.effect) ? S.effect : null);
+  if (!kind) return;
+  let cv = $('fx');
+  if (!cv) { cv = document.createElement('canvas'); cv.id = 'fx'; document.body.appendChild(cv); }
+  const w = cv.width = innerWidth, h = cv.height = innerHeight, ctx = cv.getContext('2d');
+  const cols = ['#f5c542', '#7fb34a', '#3d9bff', '#ff5a7a', '#b48cff', '#fff'];
+  const P = [];
+  const burst = (x, y) => { for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 5; P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: cols[i % 6], s: 3, life: 70 + Math.random() * 30, g: 0.06 }); } };
+  if (kind === 'confetti') for (let i = 0; i < 160; i++) P.push({ x: Math.random() * w, y: -20 - Math.random() * h * 0.6, vx: Math.random() * 2 - 1, vy: 2 + Math.random() * 3, c: cols[i % 6], s: 6 + Math.random() * 6, r: Math.random() * 6, life: 999, g: 0.02 });
+  if (kind === 'crowns') for (let i = 0; i < 50; i++) P.push({ x: Math.random() * w, y: -40 - Math.random() * h * 0.7, vx: 0, vy: 2 + Math.random() * 3, e: '👑', s: 22 + Math.random() * 20, life: 999, g: 0.03 });
+  let t = 0;
+  const step = () => {
+    t++;
+    if (kind === 'fireworks' && t % 14 === 1 && t < 110) burst(w * (0.15 + Math.random() * 0.7), h * (0.15 + Math.random() * 0.4));
+    ctx.clearRect(0, 0, w, h);
+    for (const p of P) {
+      p.vy += p.g; p.x += p.vx; p.y += p.vy; p.life--;
+      if (p.e) { ctx.font = `${p.s}px serif`; ctx.fillText(p.e, p.x, p.y); continue; }
+      ctx.fillStyle = p.c;
+      if (p.r !== undefined) { p.r += 0.1; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore(); }
+      else { ctx.globalAlpha = Math.max(0, p.life / 100); ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, 6.283); ctx.fill(); ctx.globalAlpha = 1; }
+    }
+    if (t < 170) requestAnimationFrame(step); else ctx.clearRect(0, 0, w, h);
+  };
+  step();
+}
+
 /* ================= settings ================= */
 function renderSettings() {
-  $('themes').innerHTML = Object.entries(THEMES).map(([k, [l, d]]) => `<button type="button" data-th="${k}" class="${S.theme === k ? 'on' : ''}" aria-label="${k} board"><i style="background:${l}"></i><i style="background:${d}"></i><i style="background:${d}"></i><i style="background:${l}"></i></button>`).join('');
+  $('themes').innerHTML = Object.entries(THEMES).filter(([k]) => themeOK(k)).map(([k, [l, d]]) => `<button type="button" data-th="${k}" class="${S.theme === k ? 'on' : ''}" aria-label="${k} board"><i style="background:${l}"></i><i style="background:${d}"></i><i style="background:${d}"></i><i style="background:${l}"></i></button>`).join('');
   $('themes').querySelectorAll('[data-th]').forEach(b => b.onclick = () => { S.theme = b.dataset.th; save(); applyTheme(); renderSettings(); SFX.click(); });
   $('optSound').checked = S.sound; $('optDots').checked = S.dots; $('optCoords').checked = S.coords; $('optQueen').checked = S.queen; $('optChat').checked = S.chat;
   updateMe();
@@ -1740,6 +1887,7 @@ function route() {
       break;
     case 'puzzles': show('game'); markNav('puzzles'); PZ.setup(false); break;
     case 'daily': show('game'); markNav('puzzles'); PZ.setup(true); break;
+    case 'shop': show('shop'); markNav('shop'); renderShop(); loadWallet().then(renderShop); break;
     case 'leaderboard': show('leaderboard'); markNav('leaderboard'); loadBoard(); break;
     case 'settings': show('settings'); markNav('settings'); renderSettings(); break;
     default: show('home'); markNav('home'); refreshHome();

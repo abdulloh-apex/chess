@@ -209,3 +209,9 @@ export function sendEdit(game, ply, fen) {
 export const adminTime = (game, ms) => rpc('cc_admin_time', { ...auth(), p_game: game, p_ms: ms });
 export const adminAssist = game => rpc('cc_admin_assist', { ...auth(), p_game: game });
 export const botResult = (rating, score, plies) => rpc('cc_bot_result', { ...auth(), p_bot_rating: rating, p_score: score, p_plies: plies });
+
+/* ---------- coins and shop ---------- */
+export const wallet = () => rpc('cc_wallet', auth());
+export const buy = item => rpc('cc_buy', { ...auth(), p_item: item });
+export const equip = (slot, item) => rpc('cc_equip', { ...auth(), p_slot: slot, p_item: item });
+export const coinsCpu = (bot, score, plies) => rpc('cc_coins_cpu', { ...auth(), p_bot: bot, p_score: score, p_plies: plies });
