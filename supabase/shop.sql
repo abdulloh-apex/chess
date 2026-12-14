@@ -244,3 +244,6 @@ grant execute on function public.cc_coins_cpu(bigint, uuid, text, numeric, integ
 
 -- Legendary "Shadow" set (100,000 coins each). The owner (admin) has every item: see cc_owned().
 -- Applied as migration "crown_chess_legendary_owner".
+
+-- Redeem codes: cc_codes, cc_redeems, cc_code_make / cc_code_list / cc_code_off (owner only), cc_redeem (everyone, once per code).
+-- Applied as migration "crown_chess_redeem_codes".

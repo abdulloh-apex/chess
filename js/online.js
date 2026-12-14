@@ -215,3 +215,9 @@ export const wallet = () => rpc('cc_wallet', auth());
 export const buy = item => rpc('cc_buy', { ...auth(), p_item: item });
 export const equip = (slot, item) => rpc('cc_equip', { ...auth(), p_slot: slot, p_item: item });
 export const coinsCpu = (bot, score, plies) => rpc('cc_coins_cpu', { ...auth(), p_bot: bot, p_score: score, p_plies: plies });
+
+/* ---------- codes ---------- */
+export const redeem = code => rpc('cc_redeem', { ...auth(), p_code: code });
+export const codeMake = (code, coins, item, uses) => rpc('cc_code_make', { ...auth(), p_code: code, p_coins: coins, p_item: item, p_uses: uses });
+export const codeList = () => rpc('cc_code_list', auth());
+export const codeOff = code => rpc('cc_code_off', { ...auth(), p_code: code });

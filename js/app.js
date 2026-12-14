@@ -1649,6 +1649,7 @@ async function helloLoop() {
       const r = await On.hello();
       if (r && r.ok) {
         if (stats.verified !== !!r.verified) { stats.verified = !!r.verified; updateMe(); }
+        $('makeCodeBtn').classList.toggle('hidden', !r.admin);
         if (stats.admin !== !!r.admin) { stats.admin = !!r.admin; if (G && $('v-game').classList.contains('on')) setActionsAgain(); }
         reqCount = r.requests.length;
         const un = S.chat ? (r.unread || []) : [];
@@ -1732,6 +1733,7 @@ function setWallet(r) {
   W.coins = r.coins; W.owned = new Set(r.owned || []); W.avatar = r.avatar; W.color = r.color; W.title = r.title; W.loaded = true;
   if (!themeOK(S.theme)) { S.theme = 'green'; save(); }
   applyTheme(); showCoins(); updateMe();
+  $('makeCodeBtn').classList.toggle('hidden', !isAdmin());
 }
 async function loadWallet() {
   if (!On.net.me) return;
@@ -1829,6 +1831,70 @@ function playEffect(kind) {
   };
   step();
 }
+
+
+/* ================= redeem codes ================= */
+$('redeemBtn').onclick = () => {
+  openModal(`<h2>🎁 Redeem a code</h2><input type="text" id="rdIn" maxlength="20" placeholder="Type your code" autocomplete="off" spellcheck="false" style="text-transform:uppercase">
+    <div class="msg" id="rdMsg"></div><button type="button" class="btn green big" id="rdGo">Redeem</button>`);
+  const inp = $('rdIn'); setTimeout(() => inp.focus(), 60);
+  const go = async () => {
+    const msg = $('rdMsg'), v = inp.value.trim();
+    if (!v) return;
+    if (!(await On.ensureJoined())) { msg.textContent = On.NAME_MSG.net; return; }
+    $('rdGo').disabled = true; msg.style.color = ''; msg.textContent = 'Checking…';
+    let r = null; try { r = await On.redeem(v); } catch (e) {}
+    $('rdGo').disabled = false;
+    if (r && r.ok) {
+      setWallet(r.wallet);
+      const it = r.item && SHOP.find(i => i.id === r.item);
+      const parts = [r.coins_added ? `${r.coins_added.toLocaleString()} 🪙` : '', it ? it.name : ''].filter(Boolean);
+      msg.style.color = '#9be15d'; msg.textContent = `🎉 You got ${parts.join(' and ') || 'it'}!`; SFX.win(); playEffect('confetti');
+      if ($('v-shop').classList.contains('on')) renderShop();
+    } else {
+      msg.style.color = 'var(--red)'; SFX.illegal();
+      msg.textContent = { bad: "That code doesn't work.", used: 'You already used this code.', gone: 'This code has been used up.', slow: 'Wait a second and try again.' }[r && r.error] || "Couldn't check the code. Try again.";
+    }
+  };
+  $('rdGo').onclick = go;
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+};
+
+$('makeCodeBtn').onclick = async () => {
+  const opts = SHOP.map(i => `<option value="${i.id}">${esc(i.name)}${i.vip ? ' (Legendary)' : ''}</option>`).join('');
+  openModal(`<h2>➕ Make a code</h2>
+    <label class="fl">Code (leave empty for a random one)<input type="text" id="mkCode" maxlength="16" placeholder="e.g. CROWN2026" autocomplete="off" style="text-transform:uppercase"></label>
+    <label class="fl">Coins<input type="number" id="mkCoins" min="0" max="1000000" value="100"></label>
+    <label class="fl">Item (optional)<select id="mkItem"><option value="">No item</option>${opts}</select></label>
+    <label class="fl">How many players can use it<input type="number" id="mkUses" min="1" max="100000" value="10"></label>
+    <div class="msg" id="mkMsg"></div>
+    <button type="button" class="btn green big" id="mkGo">Make code</button>
+    <h3>Your codes</h3><ul class="codes" id="mkList"><li><span>Loading…</span></li></ul>`);
+  const list = async () => {
+    let r = null; try { r = await On.codeList(); } catch (e) {}
+    const L = $('mkList'); if (!L) return;
+    if (!r || !r.ok) { L.innerHTML = '<li><span>Could not load codes.</span></li>'; return; }
+    L.innerHTML = r.codes.length ? r.codes.map(c => `<li class="${c.active ? '' : 'off'}"><b>${esc(c.code)}</b><span>${c.coins ? c.coins.toLocaleString() + ' 🪙 ' : ''}${c.item ? esc((SHOP.find(i => i.id === c.item) || {}).name || c.item) : ''} · ${c.uses}/${c.max_uses} used</span>${c.active ? `<button type="button" class="ib sm" data-off="${esc(c.code)}" aria-label="Turn off"><svg><use href="#i-x"/></svg></button>` : ''}</li>`).join('')
+      : '<li><span>No codes yet.</span></li>';
+    L.querySelectorAll('[data-off]').forEach(b => b.onclick = async () => { await On.codeOff(b.dataset.off).catch(() => {}); list(); });
+  };
+  list();
+  $('mkGo').onclick = async () => {
+    const msg = $('mkMsg');
+    $('mkGo').disabled = true; msg.style.color = ''; msg.textContent = 'Making…';
+    let r = null;
+    try { r = await On.codeMake($('mkCode').value.trim(), Number($('mkCoins').value) || 0, $('mkItem').value || null, Number($('mkUses').value) || 1); } catch (e) {}
+    $('mkGo').disabled = false;
+    if (r && r.ok) {
+      msg.innerHTML = `<div class="bigcode">${esc(r.code)}</div><button type="button" class="btn sm" id="mkCopy" style="margin-top:8px">Copy code</button>`;
+      $('mkCopy').onclick = () => navigator.clipboard?.writeText(r.code).then(() => toast('Copied!'), () => {});
+      SFX.right(); list();
+    } else {
+      msg.style.color = 'var(--red)';
+      msg.textContent = { taken: 'That code already exists. Pick another.', length: 'Codes need 4 to 16 letters or numbers.', empty: 'Give some coins or an item.', notadmin: 'Only the owner can make codes.' }[r && r.error] || "Couldn't make the code.";
+    }
+  };
+};
 
 /* ================= settings ================= */
 function renderSettings() {
