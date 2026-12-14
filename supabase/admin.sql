@@ -96,3 +96,7 @@ grant execute on function public.cc_admin_assist(bigint, uuid, bigint) to anon, 
 -- rating for games against backup opponents (used when nobody else is online)
 alter table public.cc_stats add column if not exists bot_at timestamptz;
 -- cc_bot_result(p_id, p_token, p_bot_rating, p_score, p_plies): see migration "crown_chess_backup_opponents"
+
+-- Owner panel and bans: cc_stats.country (from the browser's time zone), cc_bans, cc_banned(), cc_auth blocks banned players,
+-- cc_hello(p_id, p_token, p_country) reports bans, cc_admin_players / cc_ban / cc_unban (owner only).
+-- Applied as migrations "crown_chess_owner_panel_bans" and "crown_chess_board_hide_banned".

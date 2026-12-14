@@ -58,6 +58,7 @@
       <a href="#shop" data-nav="shop"><svg><use href="#i-shop"/></svg>Shop<span class="coinmini" data-coins>0</span></a>
       <a href="#leaderboard" data-nav="leaderboard"><svg><use href="#i-trophy"/></svg>Leaderboard</a>
       <a href="#settings" data-nav="settings"><svg><use href="#i-gear"/></svg>Settings</a>
+      <a href="#owner" data-nav="owner" class="ownerlink hidden"><svg><use href="#i-crown"/></svg>Owner</a>
     </nav>
     <button class="mechip" id="meChip" type="button" title="Change your name"><span class="av" id="meAv">P</span><span class="mt"><b id="meName">Joining…</b><small id="meRating">Rating 800</small></span></button>
     <div class="credit"><img src="img/logo.webp" alt="AD logo"><i></i><span>MADE BY ABDULLOH</span></div>
@@ -177,6 +178,17 @@
       </div>
     </section>
 
+    <!-- OWNER (only for the owner; the server checks too) -->
+    <section class="view" id="v-owner">
+      <div class="page wide">
+        <h1><svg><use href="#i-crown"/></svg>Owner panel</h1>
+        <div class="osum" id="oSum"></div>
+        <div class="orow"><label class="sbox"><svg><use href="#i-search"/></svg><input type="search" id="oSearch" placeholder="Search players by name" autocomplete="off"></label>
+          <select id="oSort"><option value="seen">Last seen</option><option value="new">Newest</option><option value="rating">Rating</option><option value="wins">Wins</option><option value="games">Games</option><option value="coins">Coins</option></select></div>
+        <div class="card otable"><table><thead><tr><th>Player</th><th>Country</th><th>Rating</th><th>W / L / D</th><th>Puzzles</th><th>Coins</th><th>Last seen</th><th></th></tr></thead><tbody id="oList"></tbody></table></div>
+      </div>
+    </section>
+
     <!-- LEADERBOARD -->
     <section class="view" id="v-leaderboard">
       <div class="page">
@@ -196,6 +208,7 @@
     <section class="view" id="v-settings">
       <div class="page">
         <h1><svg><use href="#i-gear"/></svg>Settings</h1>
+        <a class="tile phone-only ownerlink hidden" href="#owner"><svg><use href="#i-crown"/></svg><div><b>Owner panel</b><span>Players, stats and bans</span></div></a>
         <a class="tile phone-only" href="#leaderboard"><svg><use href="#i-trophy"/></svg><div><b>Leaderboard</b><span>See the best players</span></div></a>
         <div class="card set">
           <div class="row"><div><b>Your name</b><small id="setName">…</small></div><button type="button" class="btn sm" id="setNameBtn">Change</button></div>

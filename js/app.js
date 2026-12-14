@@ -1646,10 +1646,12 @@ async function helloLoop() {
   clearTimeout(helloT);
   if (On.net.me && document.visibilityState !== 'hidden') {
     try {
-      const r = await On.hello();
+      const r = await On.hello(myCountry());
       if (r && r.ok) {
         if (stats.verified !== !!r.verified) { stats.verified = !!r.verified; updateMe(); }
         $('makeCodeBtn').classList.toggle('hidden', !r.admin);
+        document.querySelectorAll('.ownerlink').forEach(el => el.classList.toggle('hidden', !r.admin));
+        $('banwall')?.remove();
         if (stats.admin !== !!r.admin) { stats.admin = !!r.admin; if (G && $('v-game').classList.contains('on')) setActionsAgain(); }
         reqCount = r.requests.length;
         const un = S.chat ? (r.unread || []) : [];
@@ -1668,7 +1670,8 @@ async function helloLoop() {
         }
         if ($('v-friends').classList.contains('on')) renderFriends();
         for (const c of r.challenges) showChallenge(c);
-      } else if (r && r.error === 'auth') On.syncMe();
+      } else if (r && r.error === 'banned') showBanned(r);
+      else if (r && r.error === 'auth') On.syncMe();
     } catch (e) {}
   }
   helloT = setTimeout(helloLoop, 8000);
@@ -1896,6 +1899,81 @@ $('makeCodeBtn').onclick = async () => {
   };
 };
 
+
+/* ================= owner panel (only the owner; the server checks too) ================= */
+const TZC = 'New_York:US,Chicago:US,Denver:US,Los_Angeles:US,Phoenix:US,Anchorage:US,Detroit:US,Boise:US,Honolulu:US,Toronto:CA,Vancouver:CA,Edmonton:CA,Winnipeg:CA,Halifax:CA,Mexico_City:MX,Sao_Paulo:BR,Buenos_Aires:AR,Bogota:CO,Lima:PE,Santiago:CL,Caracas:VE,London:GB,Dublin:IE,Paris:FR,Berlin:DE,Madrid:ES,Rome:IT,Amsterdam:NL,Brussels:BE,Vienna:AT,Zurich:CH,Stockholm:SE,Oslo:NO,Copenhagen:DK,Helsinki:FI,Warsaw:PL,Prague:CZ,Budapest:HU,Bucharest:RO,Athens:GR,Istanbul:TR,Kiev:UA,Kyiv:UA,Moscow:RU,Minsk:BY,Lisbon:PT,Belgrade:RS,Sofia:BG,Tashkent:UZ,Samarkand:UZ,Almaty:KZ,Bishkek:KG,Dushanbe:TJ,Ashgabat:TM,Baku:AZ,Tbilisi:GE,Yerevan:AM,Dubai:AE,Riyadh:SA,Tehran:IR,Baghdad:IQ,Kabul:AF,Karachi:PK,Kolkata:IN,Calcutta:IN,Dhaka:BD,Kathmandu:NP,Bangkok:TH,Jakarta:ID,Manila:PH,Singapore:SG,Kuala_Lumpur:MY,Ho_Chi_Minh:VN,Shanghai:CN,Hong_Kong:HK,Taipei:TW,Seoul:KR,Tokyo:JP,Sydney:AU,Melbourne:AU,Brisbane:AU,Perth:AU,Auckland:NZ,Cairo:EG,Lagos:NG,Nairobi:KE,Johannesburg:ZA,Casablanca:MA,Algiers:DZ,Tunis:TN,Jerusalem:IL,Amman:JO,Beirut:LB,Qatar:QA,Kuwait:KW';
+const TZMAP = Object.fromEntries(TZC.split(',').map(x => x.split(':')));
+function myCountry() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    if (/^America\/(Indiana|Kentucky|North_Dakota)\//.test(tz)) return 'US';
+    const c = TZMAP[tz.split('/').pop()];
+    if (c) return c;
+    const m = (navigator.language || '').match(/-([A-Z]{2})$/);
+    return m ? m[1] : null;
+  } catch (e) { return null; }
+}
+const flag = c => c && /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(...[...c].map(ch => 0x1F1A5 + ch.charCodeAt(0))) + ' ' + c : '–';
+const ago = t => { if (!t) return '–'; const s = (Date.now() - parseTs(t)) / 1000; return s < 60 ? 'now' : s < 3600 ? Math.floor(s / 60) + 'm ago' : s < 86400 ? Math.floor(s / 3600) + 'h ago' : Math.floor(s / 86400) + 'd ago'; };
+const banText = b => !b ? '' : b.until ? `Suspended until ${new Date(parseTs(b.until)).toLocaleString()}` : 'Banned forever';
+
+let oRows = [], oReq = 0, oT = 0;
+async function loadOwner() {
+  if (!isAdmin()) { $('oList').innerHTML = '<tr><td colspan="8">Owner only.</td></tr>'; return; }
+  const req = ++oReq;
+  let r = null;
+  try { r = await On.adminPlayers($('oSearch').value.trim(), $('oSort').value); } catch (e) {}
+  if (req !== oReq) return;
+  if (!r || !r.ok) { $('oList').innerHTML = '<tr><td colspan="8">Could not load players.</td></tr>'; return; }
+  const m = r.summary;
+  $('oSum').innerHTML = [['Players', m.players], ['Online now', m.online], ['Active today', m.today], ['Playing now', m.playing], ['Games', m.games], ['Games today', m.games_today], ['Banned', m.banned]]
+    .map(([k, v]) => `<div><b>${Number(v).toLocaleString()}</b><small>${k}</small></div>`).join('');
+  oRows = r.players;
+  $('oList').innerHTML = oRows.map(p => {
+    const st = { a: p.avatar, c: p.name_color, t: p.title };
+    return `<tr class="${p.ban ? 'ban' : ''}" data-op="${p.id}"><td><span class="pl">${avHTML(p.name, st)}${p.online ? '<i class="odot2"></i>' : ''}${nameHTML(p.name, st)}</span>${p.ban ? `<div class="bannote">⛔ ${esc(banText(p.ban))}</div>` : ''}</td>
+      <td>${flag(p.country)}</td><td>${p.rating}</td><td>${p.wins} / ${p.losses} / ${p.draws}</td><td>${p.puzzles_solved}/${p.puzzles} · ${p.puzzle_rating}</td>
+      <td>🪙 ${Number(p.coins).toLocaleString()}</td><td>${p.online ? 'Online' : ago(p.seen_at)}</td><td><button type="button" class="btn sm" data-op="${p.id}">Open</button></td></tr>`;
+  }).join('') || '<tr><td colspan="8">No players found.</td></tr>';
+}
+$('oSearch').addEventListener('input', () => { clearTimeout(oT); oT = setTimeout(loadOwner, 300); });
+$('oSort').addEventListener('change', loadOwner);
+$('oList').addEventListener('click', e => { const tr = e.target.closest('[data-op]'); if (tr) openOwnerPlayer(Number(tr.dataset.op)); });
+
+function openOwnerPlayer(id) {
+  const p = oRows.find(x => x.id === id); if (!p) return;
+  const st = { a: p.avatar, c: p.name_color, t: p.title };
+  const info = [['Player ID', p.id], ['Country', flag(p.country)], ['Rating', p.rating], ['Games', p.games], ['Wins', p.wins], ['Losses', p.losses], ['Draws', p.draws],
+    ['Puzzles solved', `${p.puzzles_solved} of ${p.puzzles}`], ['Puzzle rating', p.puzzle_rating], ['Coins', '🪙 ' + Number(p.coins).toLocaleString()], ['Friends', p.friends],
+    ['Joined', new Date(parseTs(p.created_at)).toLocaleDateString()], ['Last seen', p.online ? 'Online now' : ago(p.seen_at)]];
+  openModal(`<div class="prof">${avHTML(p.name, st)}<h2>${nameHTML(p.name, st)}${titleHTML(st)}</h2>${p.ban ? `<span class="bannote">⛔ ${esc(banText(p.ban))}${p.ban.reason ? ' · ' + esc(p.ban.reason) : ''}</span>` : ''}</div>
+    <div class="pinfo">${info.map(([k, v]) => `<div><small>${k}</small>${esc(v)}</div>`).join('')}</div>
+    ${p.ban ? '<button type="button" class="btn green big" id="obUnban">Remove ban</button>' : `
+    <label class="fl">Suspend for<select id="obTime"><option value="1">1 hour</option><option value="24">1 day</option><option value="72">3 days</option><option value="168" selected>7 days</option><option value="720">30 days</option><option value="forever">Forever (ban)</option></select></label>
+    <label class="fl">Reason (they will see it)<input type="text" id="obWhy" maxlength="200" placeholder="e.g. Rude in chat"></label>
+    <button type="button" class="btn red big" id="obBan">⛔ Suspend player</button>`}
+    <div class="msg" id="obMsg"></div>`);
+  if ($('obUnban')) $('obUnban').onclick = async () => { const r = await On.unban(id).catch(() => null); if (r && r.ok) { closeModal(); toast('Ban removed'); loadOwner(); } };
+  if ($('obBan')) $('obBan').onclick = () => {
+    const t = $('obTime').value, why = $('obWhy').value.trim();
+    confirmBox('Suspend player?', `${p.name} won't be able to use Crown Chess ${t === 'forever' ? 'ever again' : 'until the time is up'}.`, 'Suspend', async () => {
+      const r = await On.ban(id, t === 'forever' ? null : Number(t), why).catch(() => null);
+      if (r && r.ok) { toast(`${p.name} is suspended`); loadOwner(); } else toast(r && r.error === 'owner' ? "You can't ban the owner." : "Couldn't suspend.");
+    });
+  };
+}
+
+// what a suspended player sees
+function showBanned(r) {
+  if ($('banwall')) return;
+  NET.seeking = false; clearTimeout(NET.seekTimer);
+  const d = document.createElement('div'); d.id = 'banwall'; d.className = 'banwall';
+  d.innerHTML = `<div><span style="font-size:54px">⛔</span><h2>${r.until ? 'You are suspended' : 'You are banned'}</h2>
+    <p class="muted" style="margin:0">${r.until ? `You can play again on <b>${esc(new Date(parseTs(r.until)).toLocaleString())}</b>.` : 'You can not use Crown Chess anymore.'}</p>
+    ${r.reason ? `<p class="muted" style="margin:0">Reason: ${esc(r.reason)}</p>` : ''}</div>`;
+  document.body.appendChild(d);
+}
+
 /* ================= settings ================= */
 function renderSettings() {
   $('themes').innerHTML = Object.entries(THEMES).filter(([k]) => themeOK(k)).map(([k, [l, d]]) => `<button type="button" data-th="${k}" class="${S.theme === k ? 'on' : ''}" aria-label="${k} board"><i style="background:${l}"></i><i style="background:${d}"></i><i style="background:${d}"></i><i style="background:${l}"></i></button>`).join('');
@@ -1968,6 +2046,7 @@ function route() {
       break;
     case 'puzzles': show('game'); markNav('puzzles'); PZ.setup(false); break;
     case 'daily': show('game'); markNav('puzzles'); PZ.setup(true); break;
+    case 'owner': show('owner'); markNav('owner'); loadOwner(); break;
     case 'shop': show('shop'); markNav('shop'); renderShop(); loadWallet().then(renderShop); break;
     case 'leaderboard': show('leaderboard'); markNav('leaderboard'); loadBoard(); break;
     case 'settings': show('settings'); markNav('settings'); renderSettings(); break;

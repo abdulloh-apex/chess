@@ -187,7 +187,7 @@ export function watchGame(id, onRow) {
 }
 
 /* ---------- friends ---------- */
-export const hello = () => rpc('cc_hello', auth());
+export const hello = country => rpc('cc_hello', { ...auth(), p_country: country || null });
 export const search = q => rpc('cc_search', { p_id: net.me ? net.me.id : null, p_query: q });
 export const friend = (other, action) => rpc('cc_friend', { ...auth(), p_other: other, p_action: action });
 export const friendsList = () => rpc('cc_friends_list', auth());
@@ -221,3 +221,8 @@ export const redeem = code => rpc('cc_redeem', { ...auth(), p_code: code });
 export const codeMake = (code, coins, item, uses) => rpc('cc_code_make', { ...auth(), p_code: code, p_coins: coins, p_item: item, p_uses: uses });
 export const codeList = () => rpc('cc_code_list', auth());
 export const codeOff = code => rpc('cc_code_off', { ...auth(), p_code: code });
+
+/* ---------- owner panel ---------- */
+export const adminPlayers = (search, sort) => rpc('cc_admin_players', { ...auth(), p_search: search || '', p_sort: sort || 'seen', p_limit: 200 });
+export const ban = (player, hours, reason) => rpc('cc_ban', { ...auth(), p_player: player, p_hours: hours, p_reason: reason || null });
+export const unban = player => rpc('cc_unban', { ...auth(), p_player: player });
