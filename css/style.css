@@ -502,3 +502,28 @@ body[data-pcs="abyss"] .pc[data-pc^="b"]{filter:drop-shadow(0 0 2px #6aa0ff) dro
 .codes li span{flex:1;color:var(--muted)}
 .codes li.off{opacity:.45}
 .bigcode{font:800 26px/1 monospace;letter-spacing:.12em;text-align:center;background:#22201d;border-radius:10px;padding:14px;color:var(--gold)}
+
+/* owner panel */
+.osum{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.osum div{background:var(--card);border-radius:10px;padding:10px 12px}
+.osum b{display:block;font:800 22px/1.1 var(--head)}
+.osum small{color:var(--muted);font-size:12px;font-weight:700}
+.orow{display:flex;gap:8px}
+.orow .sbox{flex:1}
+.orow select{background:var(--card);color:#fff;border:2px solid var(--line);border-radius:10px;padding:0 10px;font:700 14px var(--font)}
+.otable{overflow-x:auto;padding:4px}
+.otable table{width:100%;border-collapse:collapse;font-size:13.5px;white-space:nowrap}
+.otable th{text-align:left;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;padding:8px}
+.otable td{padding:7px 8px;border-top:1px solid var(--line)}
+.otable tr.ban td{background:rgba(224,80,63,.12)}
+.otable td .pl{display:flex;align-items:center;gap:8px;font-weight:800}
+.otable td .av{width:28px;height:28px;font-size:14px;border-radius:6px}
+.odot2{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5fd35a;margin-right:4px}
+.bannote{color:#ff9d90;font-weight:800;font-size:12px}
+.banwall{position:fixed;inset:0;z-index:90;background:rgba(10,9,8,.96);display:grid;place-items:center;padding:20px;text-align:center}
+.banwall div{max-width:420px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.banwall h2{font-size:26px}
+.pinfo{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13.5px}
+.pinfo div{background:rgba(0,0,0,.2);border-radius:8px;padding:7px 9px}
+.pinfo small{display:block;color:var(--muted);font-size:11px;font-weight:800;text-transform:uppercase}
+.mbox{max-height:calc(100dvh - 32px);overflow-y:auto}
