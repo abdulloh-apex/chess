@@ -241,3 +241,6 @@ grant execute on function public.cc_wallet(bigint, uuid) to anon, authenticated;
 grant execute on function public.cc_buy(bigint, uuid, text) to anon, authenticated;
 grant execute on function public.cc_equip(bigint, uuid, text, text) to anon, authenticated;
 grant execute on function public.cc_coins_cpu(bigint, uuid, text, numeric, integer) to anon, authenticated;
+
+-- Legendary "Shadow" set (100,000 coins each). The owner (admin) has every item: see cc_owned().
+-- Applied as migration "crown_chess_legendary_owner".
