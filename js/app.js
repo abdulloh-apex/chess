@@ -26,7 +26,7 @@ const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catc
 const THEMES = {
   green: ['#ebecd0', '#739552'], brown: ['#f0d9b5', '#b58863'], blue: ['#dee3e6', '#8ca2ad'],
   purple: ['#efe6fa', '#8877b7'], coral: ['#f6e7d8', '#d08a6c'], night: ['#c9ccd1', '#59616e'],
-  ice: ['#eaf6fb', '#7fb5d1'], candy: ['#ffe3f1', '#f17fb4'], ocean: ['#d7f0f2', '#2f8a99'], lava: ['#f4d9c4', '#b8442f'], royal: ['#f5e9c8', '#b08a2e'],
+  shadow: ['#7f93c4', '#2a3a66'], ice: ['#eaf6fb', '#7fb5d1'], candy: ['#ffe3f1', '#f17fb4'], ocean: ['#d7f0f2', '#2f8a99'], lava: ['#f4d9c4', '#b8442f'], royal: ['#f5e9c8', '#b08a2e'],
 };
 const FREE_THEMES = ['green', 'brown', 'blue'];
 const themeOK = k => FREE_THEMES.includes(k) || W.owned.has('b_' + k);
@@ -186,7 +186,7 @@ function renderBars() {
     const av = el.querySelector('.av');
     const st = p.style || {};
     av.setAttribute('style', p.avStyle || '');
-    av.className = 'av' + (!p.avStyle && st.a && AV[st.a] ? ' emo' : '');
+    av.className = 'av' + (!p.avStyle && st.a && AV[st.a] ? ' emo' : '') + (!p.avStyle && st.a === 'a_shadow' ? ' av-shadow' : '');
     av.textContent = p.avStyle ? '' : (st.a && AV[st.a]) || (p.name || '?').trim().charAt(0).toUpperCase();
     el.querySelector('.pn b').innerHTML = nameHTML(p.name, st) + (p.verified ? VB : '') + (p.rating ? `<i class="rt">(${esc(p.rating)})</i>` : '') + titleHTML(st);
     const other = c === 'w' ? 'b' : 'w';
@@ -1409,6 +1409,7 @@ function updateMe() {
   for (const [a, b] of [['meAv', 'meName'], ['meAv2', 'meName2']]) {
     $(a).textContent = (W.avatar && AV[W.avatar]) || (m ? m.name : 'P').trim().charAt(0).toUpperCase();
     $(a).classList.toggle('emo', !!(W.avatar && AV[W.avatar]));
+    $(a).classList.toggle('av-shadow', W.avatar === 'a_shadow');
     $(b).innerHTML = nameHTML(name, myStyle()) + (m && stats.verified ? VB : '');
   }
   $('meRating').textContent = `Rating ${stats.rating} · Puzzles ${myPuzzleRating()}`;
@@ -1690,13 +1691,20 @@ function showChallenge(c) {
 /* ================= coins & shop ================= */
 const W = { coins: 0, owned: new Set(), avatar: null, color: null, title: null, loaded: false };
 const AV = { a_frog: '🐸', a_lion: '🦁', a_tiger: '🐯', a_fox: '🦊', a_panda: '🐼', a_owl: '🦉', a_shark: '🦈', a_wolf: '🐺', a_eagle: '🦅',
-  a_unicorn: '🦄', a_robot: '🤖', a_alien: '👽', a_fire: '🔥', a_dragon: '🐲', a_ninja: '🥷', a_crown: '👑' };
-const TITLES = { t_rookie: 'Rookie', t_tactician: 'Tactician', t_knight: 'Knight', t_speed: 'Speed Demon', t_master: 'Master', t_legend: 'Legend', t_king: 'King of Chess' };
-const COLORS = { c_red: 'Red', c_blue: 'Blue', c_green: 'Green', c_purple: 'Purple', c_pink: 'Pink', c_gold: 'Gold', c_rainbow: 'Rainbow' };
+  a_unicorn: '🦄', a_robot: '🤖', a_alien: '👽', a_fire: '🔥', a_dragon: '🐲', a_ninja: '🥷', a_crown: '👑', a_shadow: '🐉' };
+const TITLES = { t_shadow: 'Shadow King', t_rookie: 'Rookie', t_tactician: 'Tactician', t_knight: 'Knight', t_speed: 'Speed Demon', t_master: 'Master', t_legend: 'Legend', t_king: 'King of Chess' };
+const COLORS = { c_shadow: 'Shadow', c_red: 'Red', c_blue: 'Blue', c_green: 'Green', c_purple: 'Purple', c_pink: 'Pink', c_gold: 'Gold', c_rainbow: 'Rainbow' };
 const SHOP = [
-  ...Object.entries(AV).map(([id, e]) => ({ id, slot: 'avatar', e, name: { a_frog: 'Frog', a_lion: 'Lion', a_tiger: 'Tiger', a_fox: 'Fox', a_panda: 'Panda', a_owl: 'Owl', a_shark: 'Shark', a_wolf: 'Wolf', a_eagle: 'Eagle', a_unicorn: 'Unicorn', a_robot: 'Robot', a_alien: 'Alien', a_fire: 'Fire', a_dragon: 'Dragon', a_ninja: 'Ninja', a_crown: 'Crown' }[id] })),
-  ...Object.entries(COLORS).map(([id, n]) => ({ id, slot: 'color', name: n + ' name' })),
-  ...Object.entries(TITLES).map(([id, n]) => ({ id, slot: 'title', name: n })),
+  { id: 'a_shadow', slot: 'avatar', e: '🐉', name: 'Shadow Dragon', vip: true },
+  { id: 'c_shadow', slot: 'color', name: 'Shadow Glow name', vip: true },
+  { id: 't_shadow', slot: 'title', name: 'Shadow King', vip: true },
+  { id: 'b_shadow', slot: 'board', th: 'shadow', name: 'Shadow board', vip: true },
+  { id: 'p_abyss', slot: 'pieces', pc: 'abyss', name: 'Abyss pieces', vip: true },
+  { id: 'e_storm', slot: 'effect', fx: 'storm', e: '⚡', name: 'Shadow Storm win', vip: true },
+  { id: 'ch_shadow', slot: 'chat', name: 'Shadow chat pack', vip: true, msgs: ['🐉 The dragon wins', '⚡ Too fast', '🌑 Lights out', '👑 Bow to the king'] },
+  ...Object.entries(AV).filter(([id]) => id !== 'a_shadow').map(([id, e]) => ({ id, slot: 'avatar', e, name: { a_frog: 'Frog', a_lion: 'Lion', a_tiger: 'Tiger', a_fox: 'Fox', a_panda: 'Panda', a_owl: 'Owl', a_shark: 'Shark', a_wolf: 'Wolf', a_eagle: 'Eagle', a_unicorn: 'Unicorn', a_robot: 'Robot', a_alien: 'Alien', a_fire: 'Fire', a_dragon: 'Dragon', a_ninja: 'Ninja', a_crown: 'Crown' }[id] })),
+  ...Object.entries(COLORS).filter(([id]) => id !== 'c_shadow').map(([id, n]) => ({ id, slot: 'color', name: n + ' name' })),
+  ...Object.entries(TITLES).filter(([id]) => id !== 't_shadow').map(([id, n]) => ({ id, slot: 'title', name: n })),
   ...[['purple', 'Lavender'], ['coral', 'Coral'], ['night', 'Night'], ['ice', 'Ice'], ['candy', 'Candy'], ['ocean', 'Ocean'], ['lava', 'Lava'], ['royal', 'Royal Gold']].map(([th, n]) => ({ id: 'b_' + th, slot: 'board', th, name: n })),
   ...[['shadow', 'Shadow'], ['ice', 'Ice'], ['gold', 'Golden'], ['neon', 'Neon']].map(([pc, n]) => ({ id: 'p_' + pc, slot: 'pieces', pc, name: n + ' pieces' })),
   { id: 'e_confetti', slot: 'effect', fx: 'confetti', e: '🎉', name: 'Confetti win' },
@@ -1705,18 +1713,18 @@ const SHOP = [
   { id: 'ch_fun', slot: 'chat', name: 'Fun chat pack', msgs: ['🔥 On fire!', '😎 Easy!', '😂 LOL', '🤯 Wow!', '🤝 Respect'] },
   { id: 'ch_pro', slot: 'chat', name: 'Pro chat pack', msgs: ['♟️ Nice trap!', '⏰ Time trouble!', '🧠 Big brain move', '🏆 GG WP'] },
 ];
-const PRICES = { a_frog: 40, a_lion: 50, a_tiger: 50, a_fox: 50, a_panda: 60, a_owl: 60, a_shark: 80, a_wolf: 80, a_eagle: 80, a_unicorn: 100, a_robot: 100, a_alien: 120, a_fire: 120, a_dragon: 150, a_ninja: 150, a_crown: 300,
+const PRICES = { a_shadow: 100000, c_shadow: 100000, t_shadow: 100000, b_shadow: 100000, p_abyss: 100000, e_storm: 100000, ch_shadow: 100000, a_frog: 40, a_lion: 50, a_tiger: 50, a_fox: 50, a_panda: 60, a_owl: 60, a_shark: 80, a_wolf: 80, a_eagle: 80, a_unicorn: 100, a_robot: 100, a_alien: 120, a_fire: 120, a_dragon: 150, a_ninja: 150, a_crown: 300,
   c_red: 80, c_blue: 80, c_green: 80, c_purple: 100, c_pink: 100, c_gold: 150, c_rainbow: 400,
   t_rookie: 30, t_tactician: 100, t_knight: 150, t_speed: 200, t_master: 400, t_legend: 800, t_king: 1500,
   b_purple: 60, b_coral: 60, b_night: 80, b_ice: 100, b_candy: 120, b_ocean: 120, b_lava: 200, b_royal: 250,
   p_shadow: 150, p_ice: 150, p_gold: 200, p_neon: 250, e_confetti: 100, e_crowns: 200, e_fireworks: 300, ch_fun: 80, ch_pro: 120 };
-const CATS = [['avatar', 'Avatars'], ['color', 'Name colors'], ['title', 'Titles'], ['board', 'Boards'], ['pieces', 'Pieces'], ['effect', 'Win effects'], ['chat', 'Chat packs']];
-let shopCat = 'avatar';
+const CATS = [['legend', '🐉 Legendary'], ['avatar', 'Avatars'], ['color', 'Name colors'], ['title', 'Titles'], ['board', 'Boards'], ['pieces', 'Pieces'], ['effect', 'Win effects'], ['chat', 'Chat packs']];
+let shopCat = 'legend';
 
 const myStyle = () => ({ a: W.avatar, c: W.color, t: W.title });
 function nameHTML(name, st) { const c = st && st.c && COLORS[st.c] ? ` nc-${st.c.slice(2)}` : ''; return c ? `<span class="${c.trim()}">${esc(name)}</span>` : esc(name); }
-function titleHTML(st) { return st && st.t && TITLES[st.t] ? `<i class="ttl">${esc(TITLES[st.t])}</i>` : ''; }
-function avHTML(name, st) { const e = st && st.a && AV[st.a]; return `<span class="av${e ? ' emo' : ''}">${e || esc((name || '?').trim().charAt(0).toUpperCase())}</span>`; }
+function titleHTML(st) { return st && st.t && TITLES[st.t] ? `<i class="ttl${st.t === 't_shadow' ? ' t-shadow' : ''}">${esc(TITLES[st.t])}</i>` : ''; }
+function avHTML(name, st) { const e = st && st.a && AV[st.a]; return `<span class="av${e ? ' emo' : ''}${st && st.a === 'a_shadow' ? ' av-shadow' : ''}">${e || esc((name || '?').trim().charAt(0).toUpperCase())}</span>`; }
 
 function showCoins() { document.querySelectorAll('[data-coins]').forEach(el => { el.textContent = Number(W.coins).toLocaleString(); }); }
 function setWallet(r) {
@@ -1741,22 +1749,22 @@ function isOn(it) {
 }
 function renderShop() {
   $('shopTabs').innerHTML = CATS.map(([k, n]) => `<button type="button" data-cat="${k}" class="${k === shopCat ? 'on' : ''}">${n}</button>`).join('');
-  $('shopGrid').innerHTML = SHOP.filter(i => i.slot === shopCat).map(it => {
+  $('shopGrid').innerHTML = SHOP.filter(i => shopCat === 'legend' ? i.vip : i.slot === shopCat && !i.vip).map(it => {
     const own = W.owned.has(it.id), on = own && isOn(it), price = PRICES[it.id];
     let prev = '';
-    if (it.slot === 'avatar') prev = `<span class="av emo">${it.e}</span>`;
+    if (it.slot === 'avatar') prev = `<span class="av emo${it.id === 'a_shadow' ? ' av-shadow' : ''}">${it.e}</span>`;
     else if (it.slot === 'color') prev = `<b class="nc-${it.id.slice(2)}" style="font-size:18px">${esc(On.net.me ? On.net.me.name : 'Your name')}</b>`;
-    else if (it.slot === 'title') prev = `<span><b>${esc(On.net.me ? On.net.me.name : 'You')}</b> <i class="ttl" style="font-size:12px">${esc(TITLES[it.id])}</i></span>`;
+    else if (it.slot === 'title') prev = `<span><b>${esc(On.net.me ? On.net.me.name : 'You')}</b> ${titleHTML({ t: it.id })}</span>`;
     else if (it.slot === 'board') { const [l, d] = THEMES[it.th]; prev = `<span class="mini4"><i style="background:${l}"></i><i style="background:${d}"></i><i style="background:${d}"></i><i style="background:${l}"></i></span>`; }
     else if (it.slot === 'pieces') prev = `<span class="pcimg ${it.pc}" style="background-image:url(${pieceSrc('w', 'n')})"></span>`;
     else if (it.slot === 'effect') prev = `<span class="emo">${it.e}</span>`;
     else if (it.slot === 'chat') prev = `<span class="chatp">${it.msgs.map(esc).join('<br>')}</span>`;
-    const btn = !own ? `<button type="button" class="btn green sm" data-buy="${it.id}">🪙 ${price}</button>`
+    const btn = !own ? `<button type="button" class="btn green sm" data-buy="${it.id}">🪙 ${price.toLocaleString()}</button>`
       : it.slot === 'chat' ? '<button type="button" class="btn sm owned" disabled>Owned ✓</button>'
       : on ? `<button type="button" class="btn sm gold on" data-off="${it.id}">Using ✓</button>`
       : `<button type="button" class="btn sm" data-use="${it.id}">Use</button>`;
     const tryBtn = it.slot === 'effect' ? `<button type="button" class="btn sm ghost" data-try="${it.fx}">Preview</button>` : '';
-    return `<div class="sitem${on ? ' eq' : ''}"><div class="prev">${prev}</div><b>${esc(it.name)}</b>${btn}${tryBtn}</div>`;
+    return `<div class="sitem${on ? ' eq' : ''}${it.vip ? ' vip' : ''}">${it.vip ? '<span class="vtag">LEGENDARY</span>' : ''}<div class="prev">${prev}</div><b>${esc(it.name)}</b>${btn}${tryBtn}</div>`;
   }).join('');
 }
 $('shopTabs').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (b) { shopCat = b.dataset.cat; SFX.click(); renderShop(); } });
@@ -1798,11 +1806,18 @@ function playEffect(kind) {
   const burst = (x, y) => { for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 5; P.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: cols[i % 6], s: 3, life: 70 + Math.random() * 30, g: 0.06 }); } };
   if (kind === 'confetti') for (let i = 0; i < 160; i++) P.push({ x: Math.random() * w, y: -20 - Math.random() * h * 0.6, vx: Math.random() * 2 - 1, vy: 2 + Math.random() * 3, c: cols[i % 6], s: 6 + Math.random() * 6, r: Math.random() * 6, life: 999, g: 0.02 });
   if (kind === 'crowns') for (let i = 0; i < 50; i++) P.push({ x: Math.random() * w, y: -40 - Math.random() * h * 0.7, vx: 0, vy: 2 + Math.random() * 3, e: '👑', s: 22 + Math.random() * 20, life: 999, g: 0.03 });
+  const bolts = [];
+  if (kind === 'storm') for (let i = 0; i < 90; i++) P.push({ x: Math.random() * w, y: -20 - Math.random() * h, vx: Math.random() - 0.5, vy: 3 + Math.random() * 4, c: i % 3 ? '#3d7bff' : '#9fc3ff', s: 2 + Math.random() * 2, life: 999, g: 0.02 });
   let t = 0;
   const step = () => {
     t++;
+    if (kind === 'storm' && t % 22 === 1 && t < 140) { let x = w * (0.1 + Math.random() * 0.8), y = 0; const pts = [[x, y]]; while (y < h * 0.75) { x += Math.random() * 80 - 40; y += 30 + Math.random() * 40; pts.push([x, y]); } bolts.push({ pts, life: 12 }); }
     if (kind === 'fireworks' && t % 14 === 1 && t < 110) burst(w * (0.15 + Math.random() * 0.7), h * (0.15 + Math.random() * 0.4));
     ctx.clearRect(0, 0, w, h);
+    if (kind === 'storm') {
+      ctx.fillStyle = `rgba(3,6,20,${Math.min(0.55, t / 40) * (t > 140 ? Math.max(0, (170 - t) / 30) : 1)})`; ctx.fillRect(0, 0, w, h);
+      for (const b of bolts) { if (b.life-- <= 0) continue; ctx.strokeStyle = '#bcd6ff'; ctx.lineWidth = 3; ctx.shadowColor = '#3d7bff'; ctx.shadowBlur = 25; ctx.beginPath(); b.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.shadowBlur = 0; }
+    }
     for (const p of P) {
       p.vy += p.g; p.x += p.vx; p.y += p.vy; p.life--;
       if (p.e) { ctx.font = `${p.s}px serif`; ctx.fillText(p.e, p.x, p.y); continue; }

@@ -480,3 +480,15 @@ body[data-pcs="shadow"] .pc{filter:drop-shadow(3px 5px 2px rgba(0,0,0,.55))}
 .gnote{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;max-width:min(92vw,420px);background:#fff;color:#1b1a17;border:0;border-radius:12px;padding:11px 16px;font:800 14.5px/1.3 var(--font);box-shadow:0 10px 30px rgba(0,0,0,.45);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:drop .25s ease-out}
 @keyframes drop{from{transform:translate(-50%,-20px);opacity:0}}
 .lb .av{width:32px;height:32px;font-size:18px;border-radius:7px}
+
+/* legendary shadow set */
+.av.av-shadow{background:radial-gradient(circle at 50% 40%,#1d2f66,#04060f 75%)!important;box-shadow:0 0 0 2px #3d7bff,0 0 14px #1f5cff;filter:grayscale(1) brightness(.75) contrast(1.3) drop-shadow(0 0 3px #3d7bff)}
+.nc-shadow{color:#7fb0ff!important;text-shadow:0 0 6px #1f5cff,0 0 14px #0a2a8a}
+.ttl.t-shadow{background:linear-gradient(90deg,#060a1a,#16255a);color:#9fc3ff;box-shadow:0 0 0 1px #3d7bff,0 0 8px #1f5cff}
+body[data-pcs="abyss"] .pc[data-pc^="w"]{filter:sepia(1) hue-rotate(185deg) saturate(4) brightness(.8) drop-shadow(0 0 4px #3d7bff)}
+body[data-pcs="abyss"] .pc[data-pc^="b"]{filter:drop-shadow(0 0 2px #6aa0ff) drop-shadow(0 0 6px #3d7bff)}
+.prev .pcimg.abyss{filter:sepia(1) hue-rotate(185deg) saturate(4) brightness(.8) drop-shadow(0 0 4px #3d7bff)}
+.sitem.vip{position:relative;background:radial-gradient(circle at 50% 0%,#1a2a5c,#0a0f22 70%);border-color:#2f5bd6;box-shadow:0 0 18px rgba(31,92,255,.35)}
+.sitem.vip.eq{border-color:#7fb0ff}
+.vtag{position:absolute;top:8px;left:50%;transform:translateX(-50%);font:900 9.5px/1 var(--head);letter-spacing:.18em;color:#9fc3ff;text-shadow:0 0 6px #1f5cff}
+.sitem.vip .prev{margin-top:10px}
