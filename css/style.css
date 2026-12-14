@@ -379,6 +379,47 @@ h1{font-size:28px;font-weight:800} h2{font-size:22px;font-weight:800} h3{font-si
 .btn.gold{background:#d9a520;box-shadow:0 4px 0 #9a7413;color:#1b1a17}
 .btn.gold.on{background:#f5c542}
 
+
+/* coins & shop */
+.coinmini{margin-left:auto;background:rgba(245,197,66,.15);color:var(--gold);border-radius:99px;padding:1px 8px;font:800 12px/18px var(--font)}
+.coinmini::before{content:"🪙 "}
+.coinpill{display:none;align-items:center;gap:4px;background:rgba(245,197,66,.15);color:var(--gold);border-radius:99px;padding:5px 10px;font-weight:800;font-size:13.5px;margin-left:auto;margin-right:8px}
+.stats a{background:var(--card);border-radius:10px;padding:10px 16px;min-width:100px;text-align:center;color:var(--gold)}
+.stats a b{display:block;font:800 22px/1.1 var(--head)}
+.stats a small{color:var(--muted);font-size:12px}
+.page.wide{max-width:980px}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.coinbig{background:rgba(245,197,66,.15);color:var(--gold);border-radius:99px;padding:8px 16px;font:800 20px/1 var(--head)}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sitem{background:var(--card);border-radius:12px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;border:2px solid transparent}
+.sitem.eq{border-color:var(--gold)}
+.sitem .prev{height:74px;display:grid;place-items:center;width:100%}
+.sitem .prev .av{width:64px;height:64px;font-size:38px;border-radius:14px}
+.sitem .prev .mini4{display:grid;grid-template-columns:1fr 1fr;width:64px;height:64px;border-radius:8px;overflow:hidden}
+.sitem .prev .pcimg{width:64px;height:64px;background-size:100%}
+.sitem .prev .emo{font-size:44px}
+.sitem .prev .chatp{font-size:12px;color:var(--muted);line-height:1.5}
+.sitem b{font-size:14.5px}
+.sitem .btn{width:100%}
+.btn.owned{background:#3a3835;box-shadow:0 4px 0 #22201d;color:var(--muted)}
+.av.emo{background:#3a3835;font-size:22px;line-height:1}
+.ttl{display:inline-block;font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#1b1a17;background:var(--gold);border-radius:4px;padding:1px 5px;margin-left:4px;vertical-align:middle}
+.nc-red{color:#ff6b5e!important}.nc-blue{color:#5aa9ff!important}.nc-green{color:#7fdc6a!important}.nc-purple{color:#b48cff!important}.nc-pink{color:#ff7ac8!important}.nc-gold{color:#f5c542!important}
+.nc-rainbow{background:linear-gradient(90deg,#ff5a5a,#ffb347,#f5e342,#5ad65a,#5aa9ff,#b48cff,#ff5a5a);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent!important;animation:rb 3s linear infinite}
+@keyframes rb{to{background-position:200% 0}}
+body[data-pcs="gold"] .pc,body[data-pcs="gold"] .pp{filter:sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.05)}
+body[data-pcs="gold"] .pc[data-pc^="b"]{filter:sepia(1) saturate(2.4) hue-rotate(-12deg) brightness(.55)}
+body[data-pcs="ice"] .pc{filter:sepia(.6) hue-rotate(160deg) saturate(2.2) brightness(1.08)}
+body[data-pcs="neon"] .pc{filter:drop-shadow(0 0 3px #4dfcff) drop-shadow(0 0 6px #4dfcff) saturate(1.4)}
+body[data-pcs="neon"] .pc[data-pc^="b"]{filter:drop-shadow(0 0 3px #ff4df0) drop-shadow(0 0 6px #ff4df0)}
+body[data-pcs="shadow"] .pc{filter:drop-shadow(3px 5px 2px rgba(0,0,0,.55))}
+.prev .pcimg.gold{filter:sepia(1) saturate(3.2) hue-rotate(-8deg) brightness(1.05)}
+.prev .pcimg.ice{filter:sepia(.6) hue-rotate(160deg) saturate(2.2) brightness(1.08)}
+.prev .pcimg.neon{filter:drop-shadow(0 0 3px #4dfcff) drop-shadow(0 0 6px #4dfcff)}
+.prev .pcimg.shadow{filter:drop-shadow(3px 5px 2px rgba(0,0,0,.6))}
+.coinsgot{font:800 18px/1 var(--head);text-align:center;color:var(--gold)}
+#fx{position:fixed;inset:0;z-index:70;pointer-events:none}
+
 /* ============ phone ============ */
 @media (max-width:900px){
   .panel{width:330px}
@@ -393,6 +434,7 @@ h1{font-size:28px;font-weight:800} h2{font-size:22px;font-weight:800} h3{font-si
   .mechip.sm{margin:0;padding:4px 10px 4px 4px;gap:8px;border-radius:99px}
   .mechip.sm .av{width:28px;height:28px;border-radius:50%;font-size:13px}
   .mechip.sm b{max-width:120px;font-size:13.5px}
+  .coinpill{display:inline-flex}
   .tabbar{display:grid;grid-template-columns:repeat(6,1fr);background:var(--side);padding-bottom:env(safe-area-inset-bottom);border-top:1px solid var(--line)}
   .tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10.5px;font-weight:800;color:#a9a59f}
   .tabbar a svg{width:22px;height:22px}
@@ -404,7 +446,8 @@ h1{font-size:28px;font-weight:800} h2{font-size:22px;font-weight:800} h3{font-si
   .tabbar .nbadge{position:absolute;top:4px;left:calc(50% + 6px);min-width:17px;height:17px;line-height:17px;font-size:10px;padding:0 4px;margin:0}
   h1{font-size:24px} .hello h1{font-size:24px}
   .hello{flex-direction:column;align-items:stretch}
-  .stats div{flex:1;min-width:0;padding:8px 6px}
+  .stats div,.stats a{flex:1;min-width:0;padding:8px 6px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr)}
   .stats b{font-size:19px}
   .tiles{grid-template-columns:1fr 1fr;gap:10px}
   .tile{padding:12px;flex-direction:column;align-items:flex-start;gap:8px}
@@ -436,3 +479,4 @@ h1{font-size:28px;font-weight:800} h2{font-size:22px;font-weight:800} h3{font-si
 }
 .gnote{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:60;max-width:min(92vw,420px);background:#fff;color:#1b1a17;border:0;border-radius:12px;padding:11px 16px;font:800 14.5px/1.3 var(--font);box-shadow:0 10px 30px rgba(0,0,0,.45);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:drop .25s ease-out}
 @keyframes drop{from{transform:translate(-50%,-20px);opacity:0}}
+.lb .av{width:32px;height:32px;font-size:18px;border-radius:7px}
